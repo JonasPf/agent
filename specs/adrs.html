@@ -3071,6 +3071,30 @@ conversation whose plugins offer no resources is told so if the model asks. Subs
 resource's changes waits for servers that outlive their calls.</p>
 </div>
 
+<div class="adr" id="adr-098">
+<div class="meta">ADR-098 · accepted · builds on <a href="#adr-097">ADR-097</a></div>
+<h3>A plugin's prompts are the operator's, offered in the composer under /</h3>
+<h4>Context</h4>
+<p>An MCP server may offer prompts: messages it makes from arguments, for the user to send. MCP calls
+them user-controlled: the user chooses one, typically as a slash command, and the server may suggest
+values for its arguments (completion). The agent has no commands in its composer, and a conversation
+is reached from a phone as often as a keyboard.</p>
+<h4>Decision</h4>
+<p>A <code>/</code> at the start of the composer offers the prompts of the plugins the conversation has
+tools of, asked for once when it is first typed and narrowed as more is. Choosing one opens a form
+for its arguments above the composer; as one is typed, its server is asked for values, shown as
+choices under it. Use asks the server for the prompt and sends what it makes of the arguments as the
+operator's message, and the turn goes on as from any. A prompt of several messages is sent as one
+message saying whose each part is, since a conversation's turns are the operator's and the model's
+and not a server's to write; a part that is not text is saved as a result's is. The model is never
+shown a prompt. Each request starts the server as a call does, in the conversation's directory.</p>
+<h4>Consequences</h4>
+<p>Typing <code>/</code> starts every prompt-offering plugin's server once per screen; a message that
+starts with <code>/</code> is still sent as typed if no prompt is chosen. Completion of a resource
+template's part is not offered, since the operator does not type resource addresses. A prompt that
+asks a question of its own before it can be made is refused, saying so.</p>
+</div>
+
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
 </div>
 </body></html>

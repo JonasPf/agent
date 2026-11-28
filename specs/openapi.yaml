@@ -948,6 +948,109 @@ paths:
         "409": {$ref: "#/components/responses/Error"}
         "502": {$ref: "#/components/responses/Error"}
 
+  /sessions/{id}/prompts:
+    parameters:
+      - $ref: "#/components/parameters/SessionID"
+    get:
+      tags: [sessions]
+      summary: The prompts of the conversation's plugins (ADR-098).
+      description: >-
+        Of the plugins the conversation has tools of whose servers offer
+        prompts, each started as for a call. A plugin that could not be asked
+        is under failures, with why.
+      responses:
+        "200":
+          description: The prompts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prompts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        server: {type: string}
+                        name: {type: string}
+                        title: {type: string}
+                        description: {type: string}
+                        arguments:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name: {type: string}
+                              title: {type: string}
+                              description: {type: string}
+                              required: {type: boolean}
+                  failures:
+                    type: array
+                    items: {$ref: "#/components/schemas/LoadFailure"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /sessions/{id}/prompts/complete:
+    parameters:
+      - $ref: "#/components/parameters/SessionID"
+    post:
+      tags: [sessions]
+      summary: Ask a prompt's server for values of one of its arguments.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [server, name, argument]
+              properties:
+                server: {type: string}
+                name: {type: string}
+                argument: {type: string}
+                value: {type: string, description: What has been typed.}
+                arguments: {type: object, additionalProperties: {type: string}, description: The other arguments filled in.}
+      responses:
+        "200":
+          description: At most twenty values; none from a server that suggests none.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  values: {type: array, items: {type: string}}
+        "404": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+
+  /sessions/{id}/prompts/use:
+    parameters:
+      - $ref: "#/components/parameters/SessionID"
+    post:
+      tags: [sessions]
+      summary: Send a prompt, as its server makes it of the arguments, as the operator's message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [server, name]
+              properties:
+                server: {type: string}
+                name: {type: string}
+                arguments: {type: object, additionalProperties: {type: string}}
+      responses:
+        "200":
+          description: Sent; the turn is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: {type: boolean}
+                  text: {type: string, description: The message that was sent.}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+
   /plugins/{name}/signin:
     parameters:
       - $ref: "#/components/parameters/PluginName"

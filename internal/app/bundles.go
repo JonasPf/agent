@@ -90,8 +90,10 @@ type bundle struct {
 	headers map[string]string
 	// oauth is set for a remote server signed in to (ADR-096).
 	oauth bool
-	// resources is whether its server offers resources (ADR-097).
-	resources bool
+	// resources is whether its server offers resources (ADR-097), prompts
+	// is whether it offers prompts, and completions whether it suggests their
+	// arguments' values (ADR-098).
+	resources, prompts, completions bool
 }
 
 // same says whether two are the one plugin.
@@ -330,7 +332,9 @@ func (b *bundle) tools(a *App) ([]*Tool, error) {
 	defer stop()
 	if ir := cs.InitializeResult(); ir != nil {
 		b.instructions = strings.TrimSpace(ir.Instructions)
-		b.resources = ir.Capabilities != nil && ir.Capabilities.Resources != nil
+		if c := ir.Capabilities; c != nil {
+			b.resources, b.prompts, b.completions = c.Resources != nil, c.Prompts != nil, c.Completions != nil
+		}
 		if b.remote != "" && ir.ServerInfo != nil {
 			b.Version = ir.ServerInfo.Version
 			b.Description = cmp.Or(ir.ServerInfo.Description, ir.ServerInfo.Title)

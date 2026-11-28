@@ -674,6 +674,27 @@ and offers nothing more.</p>
 </ul>
 </div>
 
+<h2>A plugin's prompts</h2>
+
+<p>A plugin's server may offer prompts: messages it makes for the operator to send, from arguments
+they fill in (<a href="adrs.html#adr-098">ADR-098</a>). They are the operator's to choose, so they are
+offered where the operator writes. A <code>/</code> at the start of the composer offers the prompts of
+the conversation's plugins above it, each with its name, what it does, and whose it is, narrowed as
+more is typed; they are asked for once, when the first <code>/</code> is typed. Enter takes the first
+and Escape puts them away. A prompt opens to a form above the composer: each argument, whether it is
+required, and what it is, with the values its server suggests under it as it is typed. Use sends the
+prompt, as the server makes it of the arguments, as the operator's message, and the agent answers it
+as it would any; a prompt that cannot be used says why in the form.</p>
+
+<div class="ac">
+<h4>Acceptance criteria</h4>
+<ul>
+<li>Typing <code>/</code> at the start of the composer offers the conversation's prompts, narrowed as it goes, each saying what it does and whose it is; they are asked for once, and a <code>/</code> inside a message offers nothing.</li>
+<li>A prompt opens to its arguments, suggests what its server offers as one is typed, and Use sends it; the form closes once it is sent.</li>
+<li>A prompt is not sent without what it requires, and a refused one says why in the form.</li>
+</ul>
+</div>
+
 <h2>A bundle's page</h2>
 
 <p>A tool result whose tool brings a page (<a href="tools.html">Tools</a>,

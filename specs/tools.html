@@ -199,6 +199,15 @@ offers them, and the operator lists them there and reads one (<code>GET
 type and size when it is not text, since what the agent serves opens on its own address and a
 resource is only the server's word.</p>
 
+<p>A server may also offer prompts: messages it makes for the operator to send, from arguments they
+fill in, whose values it may suggest (<a href="adrs.html#adr-098">ADR-098</a>). They are the
+operator's, so the model is never shown one: the composer offers the prompts of the conversation's
+plugins under <code>/</code> (<code>GET /sessions/{id}/prompts</code>), asks the server for values as an
+argument is typed (<code>POST /sessions/{id}/prompts/complete</code>), and sends what the server makes
+of the arguments as the operator's message (<code>POST /sessions/{id}/prompts/use</code>). A prompt of
+several messages says whose each is, and a part of one that is not text is saved as a result's is.
+Each request starts the server as a call does.</p>
+
 <p>A server may say how it is meant to be used (its <code>instructions</code>). What it says goes into
 the prompt of a conversation that has any of its tools, in a section of its own under the bundle's
 name, and into no other. A server that says nothing costs nothing.</p>
@@ -257,6 +266,8 @@ offers no tools until the value is set.</p>
 <li>A question that sends the operator to an address holds the address; once they say they are done there, the call is tried again.</li>
 <li>A server too busy to answer is tried again with what it said, and its answer is the result.</li>
 <li>The Plugins screen gives a bundle tool's title, and what its server says of it (read-only, destructive, idempotent, reaching outside), only where the server said it; nothing is decided from these.</li>
+<li>A conversation lists the prompts of its plugins whose servers offer them, each with its plugin, description and arguments. Completing an argument asks its server for values. Using a prompt with its arguments sends what its server makes of them as the operator's message, and the turn goes on from it; a prompt of several messages says whose each is, and a resource in it is its text.</li>
+<li>A prompt is not used without the arguments it requires, nor one the conversation's plugins do not offer; a conversation without the plugin's tools lists none of its prompts.</li>
 <li>The Plugins screen says which plugins offer resources; the operator lists a plugin's resources and templates, and reads one: its text, or its type and size when it is not text.</li>
 <li>A bundle that cannot run here &mdash; no manifest, a server that is not a binary, another platform, a command outside the bundle, a tool name already taken, a second bundle of the same name &mdash; is not loaded, and the Plugins screen says why.</li>
 </ul>
