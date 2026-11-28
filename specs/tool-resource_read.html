@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>resource_read — Agent Spec</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<nav class="top"><div class="wrap">
+<span class="brand">AGENT SPEC</span>
+<a href="index.html">Overview</a>
+<a href="architecture.html">Architecture</a>
+<a href="sessions.html">Sessions</a>
+<a href="jobs.html">Jobs</a>
+<a class="here" href="tools.html">Tools</a>
+<a href="skills.html">Skills</a>
+<a href="webui.html">Web UI</a>
+<a href="api.html">API</a>
+<a href="adrs.html">ADRs</a>
+</div></nav>
+<div class="wrap">
+
+<h1><code>resource_read</code></h1>
+<p class="lede">Read what a plugin's server offers to be read.</p>
+
+<h2>What it does</h2>
+<p>An MCP server may offer resources besides tools: files, records, pages of documentation, each
+named by a URI, some made from a template with a part to fill in
+(<a href="adrs.html#adr-097">ADR-097</a>). This tool is the model's way to them. It is built in
+because it is the agent's handle on its own plugins, and it reaches only the plugins the
+conversation has a tool of: not another conversation's, and not one the operator left out of this
+one.</p>
+
+<table>
+<tr><th>Called with</th><th>Answers</th></tr>
+<tr><td>nothing</td><td>What every plugin of the conversation that offers resources offers: its resources and its templates, under its name. When none does, that is the answer, not an error.</td></tr>
+<tr><td><code>server</code></td><td>What that plugin offers.</td></tr>
+<tr><td><code>server</code> and <code>uri</code></td><td>That resource, a template's with its part filled in.</td></tr>
+</table>
+
+<p>A resource's text is the result. One that is not text is saved in the conversation's directory
+under <code>tool-output/</code>, as the plugin's name and a number, and the result says what it is,
+its size and its path, as a tool's picture is (<a href="tools.html">Tools</a>). Text over
+32&nbsp;KB is saved the same way, so a log of megabytes does not fill the conversation. A listing
+names at most two hundred resources and two hundred templates, and leaves out the pages of MCP Apps,
+which are the screen's.</p>
+
+<div class="note">
+<strong>Why nothing goes into the prompt.</strong> A server may offer thousands of resources, and most
+conversations never read one. Listing them in every prompt would spend tokens on every turn for what
+a call can fetch when it is wanted. The model learns of a resource from a tool's result that links
+to it, which says to read it with this tool and from which plugin, from the operator, or by asking
+for the list.
+</div>
+
+<div class="ac">
+<h4>Acceptance criteria</h4>
+<ul>
+<li>A tool's result names a resource it links to with its plugin, and says <code>resource_read</code> reads it. <code>resource_read</code> with no arguments lists the resources and templates of every plugin in the conversation whose server offers them; with a plugin and a URI it reads that resource, a template's filled in. A resource's text is the result; one that is not text, or is more text than a result holds, is saved under <code>tool-output/</code> and named with its path.</li>
+<li><code>resource_read</code> reaches only the plugins the conversation has tools of, and says so of any other, and of one whose server offers no resources.</li>
+</ul>
+</div>
+
+<footer><a href="tools.html">← Tools</a> · <a href="tool-read.html">← read</a> · <a href="tool-schedule.html">schedule →</a></footer>
+</div>
+</body></html>

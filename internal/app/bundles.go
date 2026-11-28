@@ -90,6 +90,8 @@ type bundle struct {
 	headers map[string]string
 	// oauth is set for a remote server signed in to (ADR-096).
 	oauth bool
+	// resources is whether its server offers resources (ADR-097).
+	resources bool
 }
 
 // same says whether two are the one plugin.
@@ -269,6 +271,27 @@ func (b *bundle) serve(ctx context.Context, a *App, workspace string, reads, env
 	return cs, stderr, stop, nil
 }
 
+// serveAside starts the bundle's server for what is not any conversation's:
+// in a directory of its own, made for it and removed when it is stopped, since
+// no conversation's files are its to see. A remote server is connected to.
+func (b *bundle) serveAside(ctx context.Context, a *App) (*mcp.ClientSession, *serverLog, func(), error) {
+	if b.remote != "" {
+		return b.serveRemote(ctx, a, nil)
+	}
+	scratch, err := os.MkdirTemp("", "bundle-list")
+	if err != nil {
+		return nil, &serverLog{}, nil, err
+	}
+	env := append(toolBaseEnv(), b.env...)
+	env = append(env, "TMPDIR="+scratch, "HOME="+scratch)
+	cs, stderr, stop, err := b.serve(ctx, a, scratch, nil, env, nil)
+	if err != nil {
+		os.RemoveAll(scratch)
+		return nil, stderr, nil, err
+	}
+	return cs, stderr, func() { stop(); os.RemoveAll(scratch) }, nil
+}
+
 // mcpClient is the client a server is connected with. What the server says of
 // a call's progress goes to progress, when there is one.
 func mcpClient(progress func(*mcp.ProgressNotificationParams)) *mcp.Client {
@@ -290,38 +313,24 @@ func mcpClient(progress func(*mcp.ProgressNotificationParams)) *mcp.Client {
 // conversation's call, and no conversation's files are its to see. A remote
 // server is asked at its address, and says its own version.
 func (b *bundle) tools(a *App) ([]*Tool, error) {
-	var (
-		cs     *mcp.ClientSession
-		stderr *serverLog
-		stop   func()
-		err    error
-		ctx    context.Context
-		cancel context.CancelFunc
-	)
+	// Saying what it has is not a call, and is not given a call's time.
+	wait := defaultBundleTimeout * time.Second
 	if b.remote != "" {
-		ctx, cancel = context.WithTimeout(context.Background(), remoteListTimeout)
-		defer cancel()
-		if cs, stderr, stop, err = b.serveRemote(ctx, a, nil); err != nil {
+		wait = remoteListTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	cs, stderr, stop, err := b.serveAside(ctx, a)
+	if err != nil {
+		if b.remote != "" {
 			return nil, fmt.Errorf("its server did not answer: %s", b.hide(err))
 		}
-	} else {
-		scratch, err := os.MkdirTemp("", "bundle-list")
-		if err != nil {
-			return nil, err
-		}
-		defer os.RemoveAll(scratch)
-		// Saying what it has is not a call, and is not given a call's time.
-		ctx, cancel = context.WithTimeout(context.Background(), defaultBundleTimeout*time.Second)
-		defer cancel()
-		env := append(toolBaseEnv(), b.env...)
-		env = append(env, "TMPDIR="+scratch, "HOME="+scratch)
-		if cs, stderr, stop, err = b.serve(ctx, a, scratch, nil, env, nil); err != nil {
-			return nil, fmt.Errorf("its server did not start: %v%s", err, said(stderr))
-		}
+		return nil, fmt.Errorf("its server did not start: %v%s", err, said(stderr))
 	}
 	defer stop()
 	if ir := cs.InitializeResult(); ir != nil {
 		b.instructions = strings.TrimSpace(ir.Instructions)
+		b.resources = ir.Capabilities != nil && ir.Capabilities.Resources != nil
 		if b.remote != "" && ir.ServerInfo != nil {
 			b.Version = ir.ServerInfo.Version
 			b.Description = cmp.Or(ir.ServerInfo.Description, ir.ServerInfo.Title)
@@ -520,7 +529,7 @@ func (r *Registry) callBundleWith(ctx context.Context, tc *ToolCtx, t *Tool, arg
 		}
 		return toolResult{OK: true, Content: q.toModel(t.Name), question: q, stderr: stderr.String()}
 	}
-	text := bundleText(out, saveIn(absOr(tc.App.ensureWorkspace(tc.SessionID)), t.Name))
+	text := bundleText(out, b.Name, saveIn(absOr(tc.App.ensureWorkspace(tc.SessionID)), t.Name))
 	if note := t.output.check(t.Name, out.StructuredContent); note != "" {
 		text += "\n" + note
 	}
@@ -540,8 +549,9 @@ func (r *Registry) callBundleWith(ctx context.Context, tc *ToolCtx, t *Tool, arg
 // bundleText is what a call answered, as the text the model is sent. A part
 // that is not text is saved by save and named with where it went, so a model
 // that cannot take it is not sent bytes, and one that can opens the file. A
-// result that is only structured is sent as its JSON.
-func bundleText(out *mcp.CallToolResult, save func(data []byte, mimeType, uri string) (string, error)) string {
+// link to a resource says how to read it, from server. A result that is only
+// structured is sent as its JSON.
+func bundleText(out *mcp.CallToolResult, server string, save func(data []byte, mimeType, uri string) (string, error)) string {
 	saved := func(what string, data []byte, mimeType, uri string) string {
 		path, err := save(data, mimeType, uri)
 		if err != nil {
@@ -573,7 +583,7 @@ func bundleText(out *mcp.CallToolResult, save func(data []byte, mimeType, uri st
 			if c.Description != "" {
 				line += ": " + c.Description
 			}
-			parts = append(parts, line+"]")
+			parts = append(parts, line+fmt.Sprintf("; resource_read with server %q reads it]", server))
 		default:
 			parts = append(parts, fmt.Sprintf("(a part that is not text was left out: %T)", c))
 		}
@@ -707,6 +717,7 @@ func (a *App) examine(dir string, config map[string]map[string]string) (Plugin, 
 		p.Failure = err.Error()
 		return p, nil
 	}
+	p.Resources = b.resources
 	for _, t := range tools {
 		p.Tools = append(p.Tools, t.Name)
 	}

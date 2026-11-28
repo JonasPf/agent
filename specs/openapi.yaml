@@ -872,6 +872,82 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
 
+  /plugins/{name}/resources:
+    parameters:
+      - $ref: "#/components/parameters/PluginName"
+    get:
+      tags: [plugins]
+      summary: List what a plugin's server offers to read (ADR-097).
+      description: >-
+        Its resources and resource templates, at most 200 of each; the pages of
+        MCP Apps (ui://) are left out. The server is started aside, as it is to
+        be asked for its tools.
+      responses:
+        "200":
+          description: The resources and templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resources:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        uri: {type: string}
+                        name: {type: string}
+                        title: {type: string}
+                        description: {type: string}
+                        mime_type: {type: string}
+                        size: {type: integer}
+                  templates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        uri_template: {type: string}
+                        name: {type: string}
+                        title: {type: string}
+                        description: {type: string}
+                        mime_type: {type: string}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+
+  /plugins/{name}/resources/read:
+    parameters:
+      - $ref: "#/components/parameters/PluginName"
+    get:
+      tags: [plugins]
+      summary: Read one of a plugin's resources, for the operator.
+      description: >-
+        Its text, or, for one that is not text, its type and size: bytes are
+        not served, since what the agent serves opens on its own address.
+      parameters:
+        - {name: uri, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: What the server gave.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contents:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        uri: {type: string}
+                        mime_type: {type: string}
+                        text: {type: string, description: Left out when it is not text.}
+                        bytes: {type: integer}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+
   /plugins/{name}/signin:
     parameters:
       - $ref: "#/components/parameters/PluginName"
@@ -1750,6 +1826,7 @@ components:
         host:
           type: string
           description: Where a remote server is. The rest of its address is never served, since it may hold a key.
+        resources: {type: boolean, description: Whether its server offers resources to read (ADR-097).}
         sign_in:
           type: object
           description: For a remote server that is signed in to (ADR-096). The token is never served.

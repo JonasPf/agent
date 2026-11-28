@@ -1,0 +1,18 @@
+{
+  "name": "resource_read",
+  "description": "Read a resource a plugin's server offers: a file, a record, a page of documentation, named by its URI. When you know the URI (a tool result linked it, the operator gave it, or you made it from a template by filling in each {…}), read it directly with the plugin as server. List only to find one: leave out uri to list what that plugin offers, and leave out server too to list what every plugin in this conversation offers.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "server": {
+        "type": "string",
+        "description": "The plugin the resource is from, as a tool result or the listing names it."
+      },
+      "uri": {
+        "type": "string",
+        "description": "The resource's URI, exactly as linked or listed; for a template, with each {…} filled in."
+      }
+    },
+    "required": []
+  }
+}

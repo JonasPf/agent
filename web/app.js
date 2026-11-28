@@ -3386,6 +3386,7 @@ function pluginCard(p, tools) {
     form.append(save, el('span', 'pnote', 'Kept by the agent and never shown again.'));
     card.append(form);
   }
+  if (p.resources) card.append(pluginResources(p));
   for (const t of tools) card.append(toolCard(t));
   if (p.source === 'installed' || p.source === 'remote') {
     const remove = el('button', 'btn danger premove', 'Remove');
@@ -3437,6 +3438,59 @@ function pluginInstall(close) {
       catch (e) { toast({ title: 'Not installed', body: String(e.message) }); }
     };
     seen.append(go);
+  };
+  return box;
+}
+
+// pluginResources lists what a plugin's server offers to read (ADR-097), when
+// asked: listing starts its server. A resource opens to its text, or to its
+// type and size when it is not text, which the agent does not serve.
+function pluginResources(p) {
+  const box = el('div', 'presources');
+  const open = el('button', 'btn presbtn', 'Resources');
+  const list = el('div', 'preslist');
+  box.append(open, list);
+  open.onclick = async () => {
+    list.textContent = '';
+    let r;
+    try { r = await api(`/plugins/${p.name}/resources`); }
+    catch (e) { list.append(el('div', 'pfail', String(e.message))); return; }
+    const res = r.resources || [], tpl = r.templates || [];
+    if (!res.length && !tpl.length) list.append(el('div', 'pnote', 'It lists none.'));
+    for (const x of res) {
+      const row = el('div', 'pres');
+      const head = el('button', 'presopen');
+      head.type = 'button';
+      head.append(el('code', 'u', x.uri), el('span', 'n', x.title || x.name));
+      if (x.mime_type) head.append(el('span', 'm', x.mime_type));
+      row.append(head);
+      if (x.description) row.append(el('div', 'pd', x.description));
+      head.onclick = async () => {
+        const shown = row.querySelector ? row.querySelector('.presbody') : null;
+        if (shown) { shown.remove(); return; }
+        const body = el('div', 'presbody');
+        row.append(body);
+        let got;
+        try { got = await api(`/plugins/${p.name}/resources/read?uri=${encodeURIComponent(x.uri)}`); }
+        catch (e) { body.append(el('div', 'pfail', String(e.message))); return; }
+        for (const c of got.contents || []) {
+          if (c.text != null) body.append(el('pre', 'prestext', c.text));
+          else body.append(el('div', 'pnote', `${fmtBytes(c.bytes)} of ${c.mime_type || 'a type not given'}, not text, so not shown here.`));
+        }
+      };
+      list.append(row);
+    }
+    if (tpl.length) {
+      const t = el('div', 'prestemplates');
+      t.append(el('div', 'pnote', 'Templates: the agent fills in each {…} to read one.'));
+      for (const x of tpl) {
+        const row = el('div', 'prestpl');
+        row.append(el('code', 'u', x.uri_template), el('span', 'n', ' ' + (x.title || x.name)));
+        if (x.description) row.append(el('div', 'pd', x.description));
+        t.append(row);
+      }
+      list.append(t);
+    }
   };
   return box;
 }

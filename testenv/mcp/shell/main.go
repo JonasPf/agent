@@ -17,7 +17,9 @@
 // Given the one argument "rich", it is a server with instructions and two
 // tools: parts, whose result holds every kind of content there is, and typed,
 // which declares an output schema and answers to it, or, asked for a bad
-// answer, does not.
+// answer, does not. It offers resources too: notes.txt and far.txt, which are
+// text, blob.bin, which is not, big.txt, which is a lot of text, and a day's
+// file for any day, from a template.
 //
 // Given the one argument "ask", its tools need the operator before they can
 // answer, as MCP's multi round-trip requests have a server say so: greet asks
@@ -37,6 +39,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -218,6 +221,29 @@ func richServer() *mcp.Server {
 			text, _ := json.Marshal(map[string]any{"n": n})
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(text)}},
 				StructuredContent: map[string]any{"n": n}}, nil
+		})
+	text := func(uri, body string) mcp.ResourceHandler {
+		return func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: "text/plain", Text: body}}}, nil
+		}
+	}
+	s.AddResource(&mcp.Resource{URI: "file:///notes.txt", Name: "notes", Description: "Some notes.", MIMEType: "text/plain"},
+		text("file:///notes.txt", "a note"))
+	s.AddResource(&mcp.Resource{URI: "file:///far.txt", Name: "far.txt", Description: "A file far away.", MIMEType: "text/plain"},
+		text("file:///far.txt", "Far away, and read."))
+	s.AddResource(&mcp.Resource{URI: "file:///big.txt", Name: "big", MIMEType: "text/plain"},
+		text("file:///big.txt", strings.Repeat("all work and no play\n", 5000)))
+	s.AddResource(&mcp.Resource{URI: "file:///blob.bin", Name: "blob", MIMEType: "application/octet-stream"},
+		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{
+				{URI: "file:///blob.bin", MIMEType: "application/octet-stream", Blob: richBlob}}}, nil
+		})
+	s.AddResourceTemplate(&mcp.ResourceTemplate{URITemplate: "file:///days/{day}.txt", Name: "day", Description: "What happened on a day.",
+		MIMEType: "text/plain"},
+		func(_ context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			day := strings.TrimSuffix(strings.TrimPrefix(req.Params.URI, "file:///days/"), ".txt")
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{
+				{URI: req.Params.URI, MIMEType: "text/plain", Text: "the day " + day}}}, nil
 		})
 	return s
 }

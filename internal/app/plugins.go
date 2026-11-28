@@ -57,6 +57,8 @@ type Plugin struct {
 	Needs   []string        `json:"needs"`
 	Reads   []string        `json:"reads"`
 	Timeout int             `json:"timeout_seconds"`
+	// Resources is whether its server offers resources to read (ADR-097).
+	Resources bool `json:"resources,omitempty"`
 	// SignIn is whether a remote server that is signed in to is (ADR-096).
 	SignIn *PluginSignIn `json:"sign_in,omitempty"`
 	// Failure is why the bundle is not loaded, when it is not.

@@ -92,8 +92,8 @@ func TestJudgementRunIsRecordedInFull(t *testing.T) {
 // What is compiled in is the agent's handle on itself and nothing else
 // (ADR-086): the registry's own control surface, and the tools that reach what
 // only the agent holds — its jobs, its transcripts, its skills, the model key,
-// the package store. A tool that only works on a conversation's files, or the
-// web, is not the agent's and is not here.
+// the package store, its plugins' servers (ADR-097). A tool that only works on
+// a conversation's files, or the web, is not the agent's and is not here.
 func TestOnlyTheAgentsOwnHandlesAreCompiledIn(t *testing.T) {
 	a := newTestApp(t)
 	var builtin []string
@@ -102,7 +102,7 @@ func TestOnlyTheAgentsOwnHandlesAreCompiledIn(t *testing.T) {
 			builtin = append(builtin, tl.Name)
 		}
 	}
-	want := []string{"call_model", "packages", "reload_tools", "schedule", "session_search", "skill_read"}
+	want := []string{"call_model", "packages", "reload_tools", "resource_read", "schedule", "session_search", "skill_read"}
 	if !slices.Equal(builtin, want) {
 		t.Errorf("compiled-in tools = %v, want %v", builtin, want)
 	}
