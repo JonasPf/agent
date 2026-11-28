@@ -600,6 +600,12 @@ p.group-note { font-size: var(--t-xs); margin: var(--sp-2) var(--sp-1) 0; }
 .pfrom .pfile { font-size: var(--t-sm); max-width: 100%; }
 .pfrom .purl { flex: 1 1 220px; min-width: 0; }
 .premote .pfrom + .pfrom { margin-top: 8px; }
+.psign { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.psign .psignin { margin-top: 0; }
+.psignout:empty { display: none; }
+.psignout { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.psignlink { overflow-wrap: anywhere; }
+.tchip.signed { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 .premote .prname, .premote .prhname { flex: 0 1 180px; min-width: 0; }
 .premote .prurl, .premote .prhvalue { flex: 1 1 220px; min-width: 0; }
 .pseen:not(:empty) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }

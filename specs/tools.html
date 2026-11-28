@@ -299,7 +299,7 @@ adds one on the Plugins screen, with <code>POST /plugins/remote</code>: a name o
 address, and the headers it is sent, which is how most such servers take an API key
 (<code>Authorization: Bearer &hellip;</code>). Before it is added the agent asks it what it offers,
 and a server that does not answer, or refuses the headers, is not added, and the answer says why.
-Signing in with OAuth is not offered yet.</p>
+A server added without headers that answers with a Bearer challenge is signed in to instead, below.</p>
 
 <p>Once added it is a plugin like a bundle: listed on the Plugins screen, its tools offered and called
 as a bundle's are, and its instructions in the prompt. It is asked what it offers on every load, all
@@ -329,6 +329,38 @@ was told.</p>
 <li>Nor is a bundle installed under a remote server's name.</li>
 <li>Removing a remote server takes its tools and what it was told.</li>
 <li>A remote server's headers go to its own address and to no other, not even one it redirects to, and that one is not told the address it came from.</li>
+</ul>
+</div>
+
+<h3>Signing in to a remote server</h3>
+
+<p>Many remote servers take no key: the user signs in, with OAuth, as MCP's authorization has it
+(<a href="adrs.html#adr-096">ADR-096</a>). A server added without headers that answers the agent with a
+Bearer challenge is added as one that is signed in to: listed, its tools not offered until the
+operator signs in. Sign in on its card (<code>POST /plugins/{name}/signin</code>) finds the server's
+authorization server from its protected resource metadata, and the agent's client there: an app the
+operator registered by hand, when its Client ID is set on the card, else one the agent registers
+itself, where the authorization server offers that. The answer is the address to sign in at, with
+PKCE and the server named as the resource; the address the operator's browser comes back to is the
+agent's own <code>/oauth/callback</code>, as their browser reaches the agent. One that offers no
+registration says so, naming that address, for the operator to register an app with.</p>
+
+<p>The sign-in waits, for ten minutes at most, for the browser to come back with the state it was
+sent with; a browser that comes back with any other brought no answer, and signs nothing in. The
+authorization server's answer must name it as its issuer where it says it will. The token is then
+kept in <code>oauth.json</code> beside the values, readable by the agent alone and never served,
+the server's tools are offered, and the screen shows it signed in, and where. Each call sends the
+token; one that has run out is refreshed first, and the new one kept. A server that refuses the
+token fails the call, saying to sign in again; the agent never starts a sign-in on its own. Setting
+the app's Client ID or secret forgets the sign-in, and removing the server forgets it too.</p>
+
+<div class="ac">
+<h4>Acceptance criteria</h4>
+<ul>
+<li>A remote server added without headers that asks for a sign-in (OAuth) is added, its tools not offered, until the operator signs in from its card. The agent registers itself with the server's authorization server where it offers that, and sends the operator to sign in there, with PKCE and the server named as the resource; the address it comes back to is the agent's <code>/oauth/callback</code>. Once back, the server's tools are offered and called with the token, which is never served.</li>
+<li>A token that has run out is refreshed with its refresh token before the call, and the new one kept. Removing the server forgets its sign-in.</li>
+<li>A server whose authorization server does not register the agent is signed in to with an app the operator registered by hand: starting the sign-in without one says so, naming the address to register; with its Client ID and secret set on the card, the sign-in uses them.</li>
+<li>A sign-in the agent did not start, one refused at the authorization server, and one whose answer names another issuer sign nothing in.</li>
 </ul>
 </div>
 

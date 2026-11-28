@@ -395,6 +395,9 @@ function handle(e) {
       // the list, so the conversation is read once more then.
       if (e.kind === 'idle') { scrollDown(); loadStatus().catch(() => {}); }
     }
+  } else if (e.kind === 'plugins') {
+    // A sign-in came back, in another tab: the Plugins screen shows it.
+    if (state.view === 'tools') render();
   } else if (e.kind === 'skills' || e.kind === 'personas') {
     // Written from another window, or by a second browser. The screen that
     // lists them follows; every other screen reads them when it next opens.
@@ -3324,6 +3327,7 @@ function pluginFacts(p) {
     where.append(help(TOOL_TIPS.remote));
     head.append(where);
   }
+  if (p.sign_in && p.sign_in.signed_in) head.append(el('span', 'tchip signed', 'signed in' + (p.sign_in.at ? ' at ' + p.sign_in.at : '')));
   if ((p.reads || []).length) head.append(el('span', 'tchip reads', 'reads ' + p.reads.join(' ')));
   head.append(el('span', 'meta', (p.timeout_seconds || 0) + ' s'));
   box.append(head);
@@ -3349,6 +3353,7 @@ function pluginCard(p, tools) {
     const names = p.needs.map(k => settingName(config.find(c => c.key === k) || { key: k }));
     card.append(el('div', 'pneeds', `Needs ${names.join(', ')}. Its tools are not offered until ${names.length > 1 ? 'they are' : 'it is'} set.`));
   }
+  if (p.sign_in) card.append(pluginSignIn(p));
   if (config.length) {
     const form = el('div', 'psettings');
     const inputs = [];
@@ -3436,6 +3441,33 @@ function pluginInstall(close) {
   return box;
 }
 
+// pluginSignIn is the sign-in of a server that is signed in to (ADR-096):
+// whether it is, and Sign in, which hands over the address to sign in at, to
+// be followed in a tab of its own with its host named first. The screen draws
+// itself again when the sign-in comes back.
+function pluginSignIn(p) {
+  const box = el('div', 'psign');
+  const signed = p.sign_in.signed_in;
+  if (!signed) box.append(el('div', 'pneeds psignin', 'Not signed in. Its tools are not offered until you sign in.'));
+  const go = el('button', 'btn ' + (signed ? '' : 'primary ') + 'psigngo', signed ? 'Sign in again' : 'Sign in');
+  const out = el('div', 'psignout');
+  go.onclick = async () => {
+    out.textContent = '';
+    let r;
+    try { r = await post(`/plugins/${p.name}/signin`, {}); }
+    catch (e) { out.append(el('div', 'pfail', String(e.message))); return; }
+    let host = r.url;
+    try { host = new URL(r.url).host; } catch (_) { /* shown whole */ }
+    const link = el('a', 'btn primary psignlink', 'Continue at ' + host);
+    link.href = r.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    out.append(link, el('div', 'pnote', 'Sign in there. This screen shows the result when you come back.'));
+  };
+  const bar = el('div', 'pfrom'); bar.append(go);
+  box.append(bar, out, el('div', 'pnote predirect',
+    `An app registered by hand needs the redirect address ${location.protocol}//${location.host}/oauth/callback.`));
+  return box;
+}
+
 // pluginRemote adds a server at an https address, with the header it needs
 // (an API key, most often). The agent asks the server what it offers before it
 // adds it, and says why when it does not.
@@ -3457,7 +3489,7 @@ function pluginRemote(close) {
   const header = el('div', 'pfrom'); header.append(hname, hvalue);
   const bar = el('div', 'pfrom'); bar.append(go, cancel);
   const seen = el('div', 'pseen');
-  box.append(el('div', 'lede', 'A server that offers its tools at an https address. It is asked what it offers before it is added. The header is kept by the agent and never shown again.'),
+  box.append(el('div', 'lede', 'A server that offers its tools at an https address. It is asked what it offers before it is added. The header is kept by the agent and never shown again. Leave the header empty for a server you sign in to.'),
     where, header, bar, seen);
   go.onclick = async () => {
     seen.textContent = '';

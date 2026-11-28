@@ -7,8 +7,13 @@
   address and the header it needs, usually `Authorization` with an API
   key. The agent checks the server answers before adding it, and its
   tools are then offered like any plugin's. The key is kept by the agent
-  and never shown again. Servers that need you to sign in (OAuth) aren't
-  supported yet.
+  and never shown again.
+- **You can sign in to MCP servers that need it, such as Linear's.** Add
+  the server with the header left empty, then press Sign in on its card
+  and follow the link. Once you're back, its tools are offered, and the
+  agent keeps you signed in. A server that won't register the agent
+  itself says so; register an app with it by hand, using the redirect
+  address shown on the card, and set its Client ID and secret there.
 
 ## 2026-11-26
 

@@ -57,9 +57,18 @@ type Plugin struct {
 	Needs   []string        `json:"needs"`
 	Reads   []string        `json:"reads"`
 	Timeout int             `json:"timeout_seconds"`
+	// SignIn is whether a remote server that is signed in to is (ADR-096).
+	SignIn *PluginSignIn `json:"sign_in,omitempty"`
 	// Failure is why the bundle is not loaded, when it is not.
 	Failure string `json:"failure,omitempty"`
 	dir     string
+}
+
+// PluginSignIn is a remote server's sign-in: whether there is one, and the
+// host of the authorization server it was made at. The token is never served.
+type PluginSignIn struct {
+	SignedIn bool   `json:"signed_in"`
+	At       string `json:"at,omitempty"`
 }
 
 // PluginSetting is one thing a bundle asks the operator for. Whether it has a
@@ -379,6 +388,17 @@ func (a *App) hConfigurePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "%v", err)
 		return
 	}
+	// A token was issued to the app it was signed in with; another app's
+	// sign-in starts over.
+	for key := range in {
+		if p.Source == sourceRemote && strings.HasPrefix(key, "oauth:") {
+			if err := a.forgetSignIn(p.Name); err != nil {
+				fail(w, 500, "%v", err)
+				return
+			}
+			break
+		}
+	}
 	a.ReloadTools("")
 	p, _ = a.plugin(p.Name)
 	writeJSON(w, 200, p)
@@ -404,6 +424,10 @@ func (a *App) hDeletePlugin(w http.ResponseWriter, r *http.Request) {
 		recs := a.remoteServers()
 		delete(recs, p.Name)
 		if err := a.saveRemoteServers(recs); err != nil {
+			fail(w, 500, "%v", err)
+			return
+		}
+		if err := a.forgetSignIn(p.Name); err != nil {
 			fail(w, 500, "%v", err)
 			return
 		}

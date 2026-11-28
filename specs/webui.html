@@ -714,7 +714,11 @@ A bundle is installed from here in two steps: the panel shows what a file or an 
 installs it only when asked again. A remote server (<a href="adrs.html#adr-095">ADR-095</a>) is
 added from here too, in one step, by a name, its <code>https</code> address and the header it needs:
 the agent asks it what it offers first and says why when it does not answer. Its card is a bundle's,
-named by its host alone, with its headers as its settings.</p>
+named by its host alone, with its headers as its settings. A server signed in to
+(<a href="adrs.html#adr-096">ADR-096</a>) says on its card whether it is, and where; Sign in hands
+over the address to sign in at, as a link that names its host and opens in a tab of its own, and the
+screen draws itself again when the sign-in comes back. The card gives the redirect address an app
+registered by hand needs.</p>
 
 <p>Skills and personas are the same kind of thing on disk &mdash; a Markdown file with frontmatter that
 the operator writes &mdash; so they are listed, written, and deleted through one screen, and only the
@@ -752,6 +756,7 @@ a tab to write or preview, with files added, renamed, and removed there. It is d
 <li>A bundle the operator installed can be removed, after asking; one that ships with the agent offers no Remove.</li>
 <li>A remote server says where it is by its host alone, its headers are its settings, set and never shown, and it can be removed.</li>
 <li>Adding a server sends its name, address and header (none when no value is typed), and a server that was not added says why in the form.</li>
+<li>A server signed in to says whether it is, and where; Sign in sends the request and shows the address to sign in at as a link naming its host, opening in a tab of its own; the card gives the redirect address for an app registered by hand. A sign-in that cannot start says why on the card.</li>
 <li>The Plugins panel shows the sandbox once, from the policy it applies to every tool program: the paths a tool may read and write, the device files, and the ports it may connect to, grouped by what they are for, and that it can never reach the operator's port. It says when either half is not enforced. It is one folded line saying what enforces it, which opens to the paths and ports as rows of plain text; it opens unfolded when either half is not enforced.</li>
 <li>Each tool shows what the model is sent apart from what only the agent reads (<a href="adrs.html#adr-067">ADR-067</a>). The first is its description and each parameter, with its type, whether it is required, and its own description. The second is its timeout, its table prefix, the names of the variables it is given, and the paths it may read beyond the sandbox.</li>
 <li>A parameter without a description is flagged, on the parameter and on the tool's summary line, because the model sees only its type.</li>

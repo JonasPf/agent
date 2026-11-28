@@ -35,6 +35,8 @@ type remoteRecord struct {
 	URL     string   `json:"url"`
 	Headers []string `json:"headers"`
 	Timeout int      `json:"timeout_seconds,omitempty"`
+	// OAuth is set for a server that is signed in to (ADR-096).
+	OAuth bool `json:"oauth,omitempty"`
 }
 
 // remotesPath holds the remote servers, mode 0600 like the values: an address
@@ -123,6 +125,18 @@ func remoteBundle(name string, rec remoteRecord, values map[string]string) *bund
 			b.needs = append(b.needs, h)
 		}
 	}
+	// A server signed in to may need an app the operator registered with its
+	// authorization server by hand; neither value is required.
+	if rec.OAuth {
+		b.oauth = true
+		_, id := values[oauthClientID]
+		_, secret := values[oauthClientSecret]
+		b.config = append(b.config,
+			PluginSetting{Key: oauthClientID, Title: "Client ID", Set: id,
+				Description: "Only when its authorization server does not register the agent itself: the ID of an app registered there by hand."},
+			PluginSetting{Key: oauthClientSecret, Title: "Client secret", Sensitive: true, Set: secret,
+				Description: "That app's secret, when it has one."})
+	}
 	return b
 }
 
@@ -181,15 +195,33 @@ func (s *serverHeaders) RoundTrip(r *http.Request) (*http.Response, error) {
 func (b *bundle) serveRemote(ctx context.Context, a *App,
 	progress func(*mcp.ProgressNotificationParams)) (*mcp.ClientSession, *serverLog, func(), error) {
 	log := &serverLog{}
-	u, err := remoteAddress(b.remote)
+	if _, err := remoteAddress(b.remote); err != nil {
+		return nil, log, nil, err
+	}
+	client := b.httpClient(a)
+	// Each call is a connection of its own, as a bundle's is a process of its
+	// own, so there is nothing to listen for between calls.
+	transport := &mcp.StreamableClientTransport{Endpoint: b.remote, HTTPClient: client, DisableStandaloneSSE: true}
+	if b.oauth {
+		transport.OAuthHandler = &signedInClient{a: a, name: b.Name, client: client}
+	}
+	cs, err := mcpClient(progress).Connect(ctx, transport, nil)
 	if err != nil {
 		return nil, log, nil, err
 	}
+	return cs, log, func() { _ = cs.Close() }, nil
+}
+
+// httpClient is what a remote server, and its authorization server, are
+// reached with: https alone, the server's headers sent to its own address and
+// no other, and no Referer to say where a redirect came from.
+func (b *bundle) httpClient(a *App) *http.Client {
 	base := http.DefaultTransport
 	if a.fetch != nil && a.fetch.Transport != nil {
 		base = a.fetch.Transport
 	}
-	client := &http.Client{
+	u, _ := url.Parse(b.remote)
+	return &http.Client{
 		Transport: &serverHeaders{base: base, scheme: u.Scheme, host: u.Host, headers: b.headers},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			// The client would tell where it is sent the address it came from,
@@ -204,14 +236,6 @@ func (b *bundle) serveRemote(ctx context.Context, a *App,
 			return nil
 		},
 	}
-	// Each call is a connection of its own, as a bundle's is a process of its
-	// own, so there is nothing to listen for between calls.
-	transport := &mcp.StreamableClientTransport{Endpoint: b.remote, HTTPClient: client, DisableStandaloneSSE: true}
-	cs, err := mcpClient(progress).Connect(ctx, transport, nil)
-	if err != nil {
-		return nil, log, nil, err
-	}
-	return cs, log, func() { _ = cs.Close() }, nil
 }
 
 // examineRemote asks a remote server what it offers: what the Plugins screen
@@ -229,6 +253,16 @@ func (a *App) examineRemote(name string, rec remoteRecord, values map[string]str
 	}
 	if len(b.needs) > 0 {
 		return p, nil
+	}
+	if b.oauth {
+		st, ok := a.signedIn(name)
+		p.SignIn = &PluginSignIn{SignedIn: ok}
+		if !ok {
+			return p, nil
+		}
+		if u, err := url.Parse(st.AuthURL); err == nil {
+			p.SignIn.At = u.Host
+		}
 	}
 	tools, err := b.tools(a)
 	if err != nil {
@@ -326,6 +360,21 @@ func (a *App) hAddRemote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, tools := a.examineRemote(in.Name, rec, values)
+	// A server given no headers that asks for a token is signed in to: it is
+	// added, and offers its tools once the operator has signed in.
+	if p.Failure != "" && len(values) == 0 {
+		b := remoteBundle(in.Name, rec, values)
+		ctx, cancel := context.WithTimeout(r.Context(), remoteListTimeout)
+		_, resp, err := b.challenge(ctx, b.httpClient(a))
+		if err == nil {
+			if asksToSignIn(resp) {
+				rec.OAuth = true
+				p, tools = a.examineRemote(in.Name, rec, values)
+			}
+			resp.Body.Close()
+		}
+		cancel()
+	}
 	if p.Failure == "" {
 		a.tools.mu.RLock()
 		p.Failure = a.tools.taken(p, tools, false)

@@ -32,10 +32,9 @@ type farServer struct {
 	seen []http.Header
 }
 
-func newFarServer(t *testing.T, key string) *farServer {
-	t.Helper()
-	f := &farServer{}
-	f.key.Store(key)
+// farMCP is the far server's MCP endpoint: one tool, far_echo, and
+// instructions.
+func farMCP() http.Handler {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "far-server", Version: "1.2.3",
 		Description: "A server far away, for the tests."},
 		&mcp.ServerOptions{Instructions: "Say far before anything else."})
@@ -46,7 +45,14 @@ func newFarServer(t *testing.T, key string) *farServer {
 		func(_ context.Context, _ *mcp.CallToolRequest, in echo) (*mcp.CallToolResult, any, error) {
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "far: " + in.Text}}}, nil, nil
 		})
-	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)
+	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)
+}
+
+func newFarServer(t *testing.T, key string) *farServer {
+	t.Helper()
+	f := &farServer{}
+	f.key.Store(key)
+	h := farMCP()
 	f.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.seen = append(f.seen, r.Header.Clone())

@@ -2653,6 +2653,48 @@ test('adding a server sends its name, address and header, and says why one was n
   assert.match(textOf(find(again, 'pfail')), /did not answer/, 'the form does not say why the server was not added');
 });
 
+// A server signed in to (ADR-096): its card says whether it is, and Sign in
+// hands the operator the address to sign in at, in a tab of its own. The
+// screen draws itself again when the sign-in comes back.
+const SIGNS_IN = plugin({ name: 'far', version: '1.2.3', description: 'A server far away.', source: 'remote',
+  host: 'mcp.example.test', tools: [], reads: [], timeout_seconds: 30, sign_in: { signed_in: false },
+  config: [
+    { key: 'oauth:client_id', title: 'Client ID', description: 'Only when …', required: false, sensitive: false, set: false },
+    { key: 'oauth:client_secret', title: 'Client secret', required: false, sensitive: true, set: false }] });
+
+test('a server signed in to says whether it is, and Sign in sends the operator to sign in', async () => {
+  const { ctx, v } = await pluginsScreen([SIGNS_IN], {
+    'POST /plugins/far/signin': { url: 'https://auth.example.test/authorize?client_id=dyn-1', redirect: 'http://x/oauth/callback' } });
+  const card = pluginCard(v, 'far');
+  assert.match(textOf(find(card, 'psignin')), /Not signed in/);
+  assert.match(textOf(find(card, 'predirect')), /http:\/\/x\/oauth\/callback/, 'the address to register an app with is not given');
+  const go = find(card, 'psigngo');
+  assert.strictEqual(go.textContent, 'Sign in');
+  await go.onclick();
+  assert.strictEqual(sentTo(ctx, 'POST', '/plugins/far/signin').length, 1);
+  const link = find(card, 'psignlink');
+  assert.ok(link, 'there is nothing to follow to sign in');
+  assert.strictEqual(link.href, 'https://auth.example.test/authorize?client_id=dyn-1');
+  assert.strictEqual(link.target, '_blank');
+  assert.match(link.rel, /noopener/);
+  assert.match(textOf(link), /auth\.example\.test/, 'where the operator is sent is not named before they go');
+
+  const signed = await pluginsScreen([Object.assign({}, SIGNS_IN, { sign_in: { signed_in: true, at: 'auth.example.test' }, tools: ['far_echo'] })]);
+  const done = pluginCard(signed.v, 'far');
+  assert.match(textOf(find(done, 'phead')), /signed in at auth\.example\.test/);
+  assert.strictEqual(find(done, 'psignin'), null);
+  assert.strictEqual(find(done, 'psigngo').textContent, 'Sign in again');
+});
+
+test('a sign-in that cannot start says why on the card', async () => {
+  const { v } = await pluginsScreen([SIGNS_IN], {
+    'POST /plugins/far/signin': { _status: 409, error: 'far’s authorization server does not register the agent itself.' } });
+  const card = pluginCard(v, 'far');
+  await find(card, 'psigngo').onclick();
+  assert.match(textOf(find(card, 'pfail')), /does not register the agent/);
+  assert.strictEqual(find(card, 'psignlink'), null);
+});
+
 // ---------- the model dialog ----------
 
 test('the model is chosen in a dialog that says what each costs and how it measured', async () => {

@@ -72,6 +72,8 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("POST /plugins", a.hInstallPlugin)
 	mux.HandleFunc("POST /plugins/inspect", a.hInspectPlugin)
 	mux.HandleFunc("POST /plugins/remote", a.hAddRemote)
+	mux.HandleFunc("POST /plugins/{name}/signin", a.hSignIn)
+	mux.HandleFunc("GET /oauth/callback", a.hOAuthCallback)
 	mux.HandleFunc("PUT /plugins/{name}/config", a.hConfigurePlugin)
 	mux.HandleFunc("DELETE /plugins/{name}", a.hDeletePlugin)
 

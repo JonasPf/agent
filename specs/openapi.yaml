@@ -859,7 +859,9 @@ paths:
                   description: >-
                     Sent in every request to the server's own scheme and host,
                     such as Authorization. A header the transport sets itself
-                    (Content-Type, Accept, Mcp-*) is refused.
+                    (Content-Type, Accept, Mcp-*) is refused. Left out for a
+                    server that is signed in to (ADR-096): one that answers with
+                    a Bearer challenge is added needing a sign-in.
                 timeout_seconds: {type: integer, minimum: 1, maximum: 3600, description: "Bounds a call; 30 when left out."}
       responses:
         "201":
@@ -869,6 +871,62 @@ paths:
               schema: {$ref: "#/components/schemas/Plugin"}
         "400": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
+
+  /plugins/{name}/signin:
+    parameters:
+      - $ref: "#/components/parameters/PluginName"
+    post:
+      tags: [plugins]
+      summary: Start signing in to a remote server with OAuth (ADR-096).
+      description: >-
+        Finds the server's authorization server, registers the agent there (or
+        uses the app set as oauth:client_id and oauth:client_secret), and answers
+        the address the operator signs in at. The sign-in then waits, for ten
+        minutes at most, for their browser to come back to /oauth/callback,
+        which is the redirect address: the request's Origin, else its host.
+      responses:
+        "200":
+          description: Where to sign in, and the address the browser comes back to.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: {type: string}
+                  redirect: {type: string}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+
+  /oauth/callback:
+    get:
+      tags: [plugins]
+      summary: Where the operator's browser comes back from signing in.
+      description: >-
+        Hands the code to the sign-in that sent the browser with this state, and
+        answers a page saying how it ended. A state no sign-in is waiting for
+        signs nothing in.
+      parameters:
+        - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: code, in: query, schema: {type: string}}
+        - {name: iss, in: query, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: Signed in; the server's tools are offered.
+          content:
+            text/html:
+              schema: {type: string}
+        "400":
+          description: No sign-in was waiting for this state.
+          content:
+            text/html:
+              schema: {type: string}
+        "409":
+          description: Not signed in, and why.
+          content:
+            text/html:
+              schema: {type: string}
 
   /plugins/{name}:
     parameters:
@@ -1692,6 +1750,12 @@ components:
         host:
           type: string
           description: Where a remote server is. The rest of its address is never served, since it may hold a key.
+        sign_in:
+          type: object
+          description: For a remote server that is signed in to (ADR-096). The token is never served.
+          properties:
+            signed_in: {type: boolean}
+            at: {type: string, description: The host of the authorization server it was signed in at.}
         tools:
           type: array
           items: {type: string}
