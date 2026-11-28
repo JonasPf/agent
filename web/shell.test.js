@@ -121,6 +121,8 @@ function load(routes) {
         // by method and path: creating a session has to name the one created.
         const reply = (routes || {})[method + ' ' + p];
         if (reply == null) return { ok: true, status: 204, text: async () => '' };
+        // A reply with a status of its own is the agent refusing the write.
+        if (reply._status) return { ok: false, status: reply._status, text: async () => JSON.stringify({ error: reply.error }) };
         return { ok: true, status: 201, text: async () => JSON.stringify(reply) };
       }
       return { ok: true, status: 200, text: async () => JSON.stringify(body == null ? [] : body) };
@@ -2596,6 +2598,59 @@ test('a file is sent as it is, and a bundle that cannot be installed offers no i
   assert.strictEqual(look.body, file, 'the file was wrapped rather than sent as the body');
   assert.match(textOf(find(form, 'pseen')), /already a tool named sh/);
   assert.strictEqual(find(form, 'pgo'), null, 'a bundle that cannot be installed offers to be');
+});
+
+// ---------- remote servers on the plugins screen ----------
+
+const FAR = plugin({ name: 'far', version: '1.2.3', description: 'A server far away.', source: 'remote',
+  host: 'mcp.example.test', tools: [], reads: [], timeout_seconds: 30,
+  config: [{ key: 'Authorization', description: 'Sent in every request to mcp.example.test.', required: true, sensitive: true, set: true }] });
+
+// A remote server is a plugin like a bundle: its card says where it is, by its
+// host alone, and its headers are its settings, set and never shown.
+test('a remote server says where it is, its headers are its settings, and it can be removed', async () => {
+  const { ctx, v } = await pluginsScreen([FAR]);
+  const card = pluginCard(v, 'far');
+  const head = textOf(find(card, 'phead'));
+  assert.match(head, /remote server/);
+  assert.match(head, /mcp\.example\.test/, 'the card does not say where the server is');
+  assert.ok(find(card, 'help'), 'the card does not say that the sandbox does not reach a remote server');
+  const [row] = findAll(card, 'pset');
+  assert.match(textOf(row), /Authorization.*set/s);
+  assert.strictEqual(find(row, 'pin').type, 'password');
+  ctx._confirm = true;
+  await find(card, 'premove').onclick();
+  assert.strictEqual(sentTo(ctx, 'DELETE', '/plugins/far').length, 1);
+});
+
+test('adding a server sends its name, address and header, and says why one was not added', async () => {
+  const { ctx, v } = await pluginsScreen([], { 'POST /plugins/remote': FAR });
+  assert.strictEqual(find(v, 'premote'), null, 'the form is open before it is asked for');
+  find(v, 'pnewremote').onclick();
+  const form = find(v, 'premote');
+  assert.strictEqual(find(form, 'prhname').value, 'Authorization', 'the usual header is not offered');
+  assert.strictEqual(find(form, 'prhvalue').type, 'password', 'a key is typed in the clear');
+  find(form, 'prname').value = 'far';
+  find(form, 'prurl').value = ' https://mcp.example.test/mcp ';
+  find(form, 'prhvalue').value = 'Bearer k1';
+  await find(form, 'pradd').onclick();
+  const sent = sentTo(ctx, 'POST', '/plugins/remote');
+  assert.strictEqual(sent.length, 1);
+  assert.deepStrictEqual(JSON.parse(sent[0].body),
+    { name: 'far', url: 'https://mcp.example.test/mcp', headers: { Authorization: 'Bearer k1' } });
+
+  // A server that needs no header is sent none.
+  find(form, 'prhvalue').value = '';
+  await find(form, 'pradd').onclick();
+  assert.deepStrictEqual(JSON.parse(sentTo(ctx, 'POST', '/plugins/remote')[1].body).headers, {});
+
+  const refused = await pluginsScreen([], { 'POST /plugins/remote': { _status: 409, error: 'far is not added: its server did not answer' } });
+  find(refused.v, 'pnewremote').onclick();
+  const again = find(refused.v, 'premote');
+  find(again, 'prname').value = 'far';
+  find(again, 'prurl').value = 'https://mcp.example.test/mcp';
+  await find(again, 'pradd').onclick();
+  assert.match(textOf(find(again, 'pfail')), /did not answer/, 'the form does not say why the server was not added');
 });
 
 // ---------- the model dialog ----------

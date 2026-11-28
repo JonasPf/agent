@@ -115,12 +115,12 @@ func (a *App) readApp(ctx context.Context, sessionID string, t *Tool) (string, e
 	defer cancel()
 	cs, stderr, stop, err := a.tools.serveIn(ctx, &ToolCtx{App: a, SessionID: sessionID}, t.bundle, nil)
 	if err != nil {
-		return "", fmt.Errorf("its server did not start: %v%s", err, said(stderr))
+		return "", fmt.Errorf("its server did not start: %s%s", t.bundle.hide(err), said(stderr))
 	}
 	defer stop()
 	res, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: t.app.URI})
 	if err != nil {
-		return "", fmt.Errorf("its server did not give %s: %v", t.app.URI, err)
+		return "", fmt.Errorf("its server did not give %s: %s", t.app.URI, t.bundle.hide(err))
 	}
 	for _, c := range res.Contents {
 		if c.MIMEType != appMime {
@@ -156,7 +156,7 @@ func (a *App) hAppCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := a.tools.Get(in.Name)
-	if t == nil || t.bundle == nil || t.bundle.Dir != opened.bundle.Dir || !t.app.forPage {
+	if t == nil || t.bundle == nil || !t.bundle.same(opened.bundle) || !t.app.forPage {
 		fail(w, 403, "%s is not a tool this page may call", in.Name)
 		return
 	}

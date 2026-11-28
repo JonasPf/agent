@@ -599,6 +599,9 @@ p.group-note { font-size: var(--t-xs); margin: var(--sp-2) var(--sp-1) 0; }
 .pfrom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pfrom .pfile { font-size: var(--t-sm); max-width: 100%; }
 .pfrom .purl { flex: 1 1 220px; min-width: 0; }
+.premote .pfrom + .pfrom { margin-top: 8px; }
+.premote .prname, .premote .prhname { flex: 0 1 180px; min-width: 0; }
+.premote .prurl, .premote .prhvalue { flex: 1 1 220px; min-width: 0; }
 .pseen:not(:empty) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .pseen .kv:first-of-type { margin-top: 8px; }
 .pseen .pgo { margin-top: 10px; }

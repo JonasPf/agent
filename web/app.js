@@ -3273,13 +3273,17 @@ async function viewTools(v) {
   const failures = (data.failures || []).filter(f => !plugins.some(p => p.name === f.dir));
   const page = el('div', 'tools');
   const add = el('button', 'btn primary pnew', 'Install a bundle');
+  const addRemote = el('button', 'btn pnewremote', 'Add a server');
   const rl = el('button', 'btn', 'Reload from disk');
   rl.onclick = async () => { const r = await post('/tools/reload', {}); toast({ title: 'Reloaded', body: (r.loaded || []).join(', ') }); render(); };
   const count = el('span', 'tcount', `${tools.length} tools · ${tools.filter(t => t.builtin).length} built in`);
   if (failures.length) count.append(el('span', 'bad', ` · ${failures.length} didn’t load`));
-  const bar = el('div', 'toolbar'); bar.append(add, rl, count);
+  const bar = el('div', 'toolbar'); bar.append(add, addRemote, rl, count);
+  // One form at a time: a bundle installed, or a server added.
   const installing = el('div', 'pinstalling');
-  add.onclick = () => { if (!installing.children.length) installing.append(pluginInstall(() => installing.children[0].remove())); };
+  const openForm = form => { if (!installing.children.length) installing.append(form(() => installing.children[0].remove())); };
+  add.onclick = () => openForm(pluginInstall);
+  addRemote.onclick = () => openForm(pluginRemote);
   page.append(bar, installing, toolsHow());
   for (const f of failures) {
     const c = el('div', 'tcard fail');
@@ -3288,8 +3292,8 @@ async function viewTools(v) {
   }
   if (data.sandbox) page.append(toolSandbox(data.sandbox));
   const mine = p => tools.filter(t => t.bundle === `${p.name} ${p.version}`);
-  page.append(el('h2', 'tsec', 'Bundles'));
-  if (!plugins.length) page.append(el('div', 'empty', 'None installed. A bundle is a set of tools, installed from a file or an address.'));
+  page.append(el('h2', 'tsec', 'Bundles and servers'));
+  if (!plugins.length) page.append(el('div', 'empty', 'None yet. A bundle is a set of tools installed from a file; a server offers its tools at an address.'));
   for (const p of plugins) page.append(pluginCard(p, mine(p)));
   const rest = tools.filter(t => !t.bundle);
   for (const [title, list] of [['Built in', rest.filter(t => t.builtin)], ['Tools on disk', rest.filter(t => !t.builtin)]]) {
@@ -3300,7 +3304,7 @@ async function viewTools(v) {
   v.append(page);
 }
 
-const PLUGIN_SOURCE = { image: 'ships with the agent', installed: 'installed' };
+const PLUGIN_SOURCE = { image: 'ships with the agent', installed: 'installed', remote: 'remote server' };
 
 // pluginFacts is what a bundle is, said the same way on its card and when it is
 // looked at before being installed: its name and version, where it came from,
@@ -3313,6 +3317,13 @@ function pluginFacts(p) {
   name.append(el('span', 'n', p.name), el('span', 'ver', p.version || ''));
   head.append(name);
   if (PLUGIN_SOURCE[p.source]) head.append(el('span', 'tchip ' + (p.source === 'image' ? 'builtin' : ''), PLUGIN_SOURCE[p.source]));
+  // A remote server is named by its host alone: the rest of its address may
+  // hold a key, and the agent does not serve it (ADR-095).
+  if (p.host) {
+    const where = el('span', 'tchip host', p.host);
+    where.append(help(TOOL_TIPS.remote));
+    head.append(where);
+  }
   if ((p.reads || []).length) head.append(el('span', 'tchip reads', 'reads ' + p.reads.join(' ')));
   head.append(el('span', 'meta', (p.timeout_seconds || 0) + ' s'));
   box.append(head);
@@ -3371,7 +3382,7 @@ function pluginCard(p, tools) {
     card.append(form);
   }
   for (const t of tools) card.append(toolCard(t));
-  if (p.source === 'installed') {
+  if (p.source === 'installed' || p.source === 'remote') {
     const remove = el('button', 'btn danger premove', 'Remove');
     remove.onclick = async () => {
       if (!confirm(`Remove ${p.name}? Its tools go with it, and so does what you told it.`)) return;
@@ -3425,6 +3436,42 @@ function pluginInstall(close) {
   return box;
 }
 
+// pluginRemote adds a server at an https address, with the header it needs
+// (an API key, most often). The agent asks the server what it offers before it
+// adds it, and says why when it does not.
+function pluginRemote(close) {
+  const box = el('div', 'tcard pinstall premote');
+  const input = (cls, type, placeholder, label) => {
+    const i = el('input', 'text ' + cls); i.type = type; i.placeholder = placeholder; i.autocomplete = 'off';
+    i.setAttribute('aria-label', label);
+    return i;
+  };
+  const name = input('prname', 'text', 'Name, such as github', 'Name');
+  const url = input('prurl', 'url', 'https address', 'Address');
+  const hname = input('prhname', 'text', 'Header', 'Header name'); hname.value = 'Authorization';
+  const hvalue = input('prhvalue', 'password', 'Its value, such as Bearer …', 'Header value');
+  const go = el('button', 'btn primary pradd', 'Add');
+  const cancel = el('button', 'btn', 'Cancel');
+  cancel.onclick = close;
+  const where = el('div', 'pfrom'); where.append(name, url);
+  const header = el('div', 'pfrom'); header.append(hname, hvalue);
+  const bar = el('div', 'pfrom'); bar.append(go, cancel);
+  const seen = el('div', 'pseen');
+  box.append(el('div', 'lede', 'A server that offers its tools at an https address. It is asked what it offers before it is added. The header is kept by the agent and never shown again.'),
+    where, header, bar, seen);
+  go.onclick = async () => {
+    seen.textContent = '';
+    const headers = {};
+    if (hname.value.trim() && hvalue.value) headers[hname.value.trim()] = hvalue.value;
+    try {
+      await post('/plugins/remote', { name: name.value.trim(), url: url.value.trim(), headers });
+      toast({ title: 'Added', body: name.value.trim() });
+      render();
+    } catch (e) { seen.append(el('div', 'pfail', String(e.message))); }
+  };
+  return box;
+}
+
 // A bundle tool's hints, as its card names them.
 const TOOL_HINTS = { 'read-only': 'read-only', destructive: 'may delete', idempotent: 'safe to repeat', 'open-world': 'reaches outside' };
 
@@ -3442,6 +3489,7 @@ const TOOL_TIPS = {
   timeout: 'The program is stopped after this, and the model is told the call failed.',
   reads: 'Paths this tool may read on top of what every tool gets.',
   hints: 'What the tool’s server says of it. The agent does not check it and decides nothing from it.',
+  remote: 'This server runs at its own address, not here, so the sandbox does not reach it. Each call sends it the call’s arguments and the headers set below, and nothing else from the conversation. Only the host is shown, because the rest of an address can hold a key.',
 };
 
 // help is a ? beside a term the screen cannot explain in its label. It opens on

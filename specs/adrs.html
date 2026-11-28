@@ -2972,6 +2972,45 @@ and the answer's turn starts with a call the model did not make: the agent's ret
 operator's answer.</p>
 </div>
 
+<div class="adr" id="adr-095">
+<div class="meta">ADR-095 · accepted · builds on <a href="#adr-085">ADR-085</a> and <a href="#adr-087">ADR-087</a></div>
+<h3>A remote server is a plugin added by its address, and its headers are its settings</h3>
+<h4>Context</h4>
+<p>Most MCP servers people use run elsewhere and are reached over HTTP (MCP's Streamable HTTP
+transport): GitHub's, Linear's, a company's own. Many take an API key in a header; the rest sign the
+user in with OAuth, which needs the agent registered as a client, and how is still the operator's to
+choose (plan of 2026-11-26). Bundles are the one kind of plugin there is (ADR-085): installed in two
+steps so the operator sees the code before it runs (ADR-087), their values kept in one file no tool
+reads and never served. A remote server runs no code here, so the sandbox has nothing to hold, and
+what has to be kept from tools and from the model is what it is sent: its headers, and its address,
+which some services make the key itself (a path with a secret in it).</p>
+<h4>Decision</h4>
+<p>A remote server is a plugin of a third source, <code>remote</code>, added by the operator with a
+name, an <code>https</code> address and the headers it is sent. It is added in one step: the agent
+asks it what it offers, and adds it only if it answers; there is nothing to look inside first. Its
+headers are its settings, a value each, required and sensitive, so they are changed, cleared and
+never served exactly as a bundle's values are, in the same file. The address is kept in
+<code>remotes.json</code> beside it, mode 0600; responses name the host alone, and an error the
+operator or the model reads has the rest of the address taken out. Every request carries the headers
+only when it goes to the server's own scheme and host, so a redirect elsewhere goes without them, and
+without the <code>Referer</code> the HTTP client would add. Only <code>https</code> is reached, and
+the headers the transport sets itself cannot be set in their place.</p>
+<p>Inside the agent a remote server is a bundle with an address instead of a command: listed, offered,
+called, and its questions, progress, parts and instructions handled by the same code. It is
+connected to for each call and each listing and let go after, as a bundle's server is a process per
+call, so nothing is held open between calls. Every load asks every remote server what it offers, all
+at once and before the registry is locked, each for ten seconds at most, so a slow one holds up no
+call and no other server. Tool names are not prefixed: a remote server whose tool's name is taken is
+refused, as a bundle is.</p>
+<h4>Consequences</h4>
+<p>Any server that takes a key in a header works today, GitHub's with a personal access token among
+them. A server that is down when tools load offers nothing until the next load finds it answering.
+Its tools have no eval cases, since nothing of them ships. OAuth comes next, as the way to fill the
+same settings, once the operator has chosen how the agent registers as a client. A server that asks
+in the middle of a call, as earlier revisions do, is still told the method is not there
+(ADR-094).</p>
+</div>
+
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
 </div>
 </body></html>

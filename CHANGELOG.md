@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-28
+
+- **You can now add MCP servers that run elsewhere, such as GitHub's.**
+  On the Plugins screen, Add a server takes a name, the server's https
+  address and the header it needs, usually `Authorization` with an API
+  key. The agent checks the server answers before adding it, and its
+  tools are then offered like any plugin's. The key is kept by the agent
+  and never shown again. Servers that need you to sign in (OAuth) aren't
+  supported yet.
+
 ## 2026-11-26
 
 - **Plugins can now hand back pictures, sounds and files, not only
