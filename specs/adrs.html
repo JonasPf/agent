@@ -3011,6 +3011,40 @@ in the middle of a call, as earlier revisions do, is still told the method is no
 (ADR-094).</p>
 </div>
 
+<div class="adr" id="adr-096">
+<div class="meta">ADR-096 · accepted · builds on <a href="#adr-094">ADR-094</a> and <a href="#adr-095">ADR-095</a></div>
+<h3>A remote server is signed in to from its card, by a client registered there or by hand</h3>
+<h4>Context</h4>
+<p>Many remote MCP servers take no key; the user signs in with OAuth. MCP has the client find the
+server's authorization server, be a client of it, and send the user there with PKCE, naming the
+server as the resource. How the agent is a client there was the operator's choice (2026-11-28). The
+spec's preferred way, a client ID that is an address the authorization server fetches, needs that
+address readable without the password in front of the agent: a change to the server, and something
+new facing outward. Dynamic registration, which MCP now deprecates, needs nothing and is what most
+servers that sign in offer today; the rest, GitHub's OAuth among them, need an app registered by
+hand. The SDK runs the whole flow, but waits in the middle of it for the browser to come back,
+holding whatever asked; here nothing waits on the operator in a call (ADR-094).</p>
+<h4>Decision</h4>
+<p>The operator chose an app registered by hand where one is set, else the agent registering itself
+where the authorization server offers that; no client ID address. A server added without headers
+that answers with a Bearer challenge is one that is signed in to. Signing in is the operator's act,
+from the server's card: the agent runs the SDK's flow in the background, answers the address to sign
+in at, and lets it wait ten minutes for the browser to come back to <code>/oauth/callback</code>,
+the redirect address as the browser reaches the agent. The callback hands the code to the flow that
+sent the browser with that state, and to no other; the SDK checks the state and the issuer, and
+exchanges the code. The token, and the client it was issued to, are kept in <code>oauth.json</code>,
+mode 0600, and the SDK is handed the kept token to read, so that a refresh made anywhere is kept: a
+refresh token may be spent once, so refreshing is one at a time. A call sends the token, refreshed
+first when it has run out; a server that refuses it fails the call with a word to sign in again,
+since a sign-in in the middle of a call would hold it open.</p>
+<h4>Consequences</h4>
+<p>Linear, Notion, Atlassian, Sentry and the like work with a click; GitHub's OAuth needs an app
+registered by hand, though its server also takes a personal access token as a header (ADR-095). A
+restart drops a sign-in that was waiting; it is started again. Each sign-in with dynamic
+registration registers the agent anew. A client ID address can be added later without changing the
+rest, once the operator wants one path readable without the password.</p>
+</div>
+
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
 </div>
 </body></html>

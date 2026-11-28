@@ -88,6 +88,8 @@ type bundle struct {
 	// there rather than started, with headers; empty for a bundle.
 	remote  string
 	headers map[string]string
+	// oauth is set for a remote server signed in to (ADR-096).
+	oauth bool
 }
 
 // same says whether two are the one plugin.
@@ -782,6 +784,9 @@ func (r *Registry) offer(p Plugin, tools []*Tool) []string {
 	reason := p.Failure
 	if reason == "" && len(p.Needs) > 0 {
 		reason = "it needs a value for " + strings.Join(p.Needs, ", ") + ", set on the Plugins screen"
+	}
+	if reason == "" && p.SignIn != nil && !p.SignIn.SignedIn {
+		reason = "it needs you to sign in, on the Plugins screen"
 	}
 	r.plugins = append(r.plugins, p)
 	if reason != "" {
