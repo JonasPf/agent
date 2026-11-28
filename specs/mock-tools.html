@@ -161,7 +161,7 @@ details.tool[open] > summary { border-bottom: 1px solid var(--line); }
 </style></head>
 <body>
 
-<div class="mocknote">Mock of the Plugins screen (Plugins in the rail), with a bundle and what it asks for, and each older tool's manifest in its standard part and its
+<div class="mocknote">Mock of the Plugins screen (Plugins in the rail), with a bundle and what it asks for, a remote server added by its address, and each older tool's manifest in its standard part and its
 <code>agent</code> block (<a href="adrs.html#adr-067">ADR-067</a>). Static data, and a few of the tools; the cards, the
 explainer, and every <b>?</b> work. <a href="webui.html">← Web UI spec</a></div>
 
@@ -233,7 +233,16 @@ stdout  {"ok": true, "content": "1. Go 1.25 Release Notes …"}</pre></li>
   <div class="refused">Everything else is refused: other conversations, the skills folder, your home folder, and the file holding the API key.</div>
 </div></div>
 
-<h2>Bundles</h2>
+<h2>Bundles and servers</h2>
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button>Install a bundle</button><button>Add a server</button><button>Reload from disk</button></div>
+
+<div class="card" style="padding:12px 14px;margin-bottom:14px">
+  <div style="font-size:13px;opacity:.7;margin-bottom:8px">A server that offers its tools at an https address. It is asked what it offers before it is added. The header is kept by the agent and never shown again.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" placeholder="Name, such as github" style="padding:7px 9px;flex:0 1 180px"><input type="url" placeholder="https address" style="padding:7px 9px;flex:1 1 220px"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input type="text" value="Authorization" style="padding:7px 9px;flex:0 1 180px"><input type="password" placeholder="Its value, such as Bearer …" style="padding:7px 9px;flex:1 1 220px"></div>
+  <div style="margin-top:8px"><button>Add</button> <button>Cancel</button></div>
+</div>
 
 <div class="card" style="padding:12px 14px">
   <div class="tname"><span class="n">web-search</span><span style="font:12px var(--mono,monospace);opacity:.6">0.1.0</span><span class="chip">ships with the agent</span><span style="margin-left:auto;font-size:12px;opacity:.6">60 s</span></div>
@@ -249,6 +258,17 @@ stdout  {"ok": true, "content": "1. Go 1.25 Release Notes …"}</pre></li>
 <div class="card" style="padding:12px 14px;margin-top:14px">
   <div class="tname"><span class="n">shell</span><span style="font:12px var(--mono,monospace);opacity:.6">0.1.0</span><span class="chip">installed</span><span style="margin-left:auto;font-size:12px;opacity:.6">930 s</span></div>
   <div class="desc">Run shell commands. Its tool, <code>bash</code>, is listed here as a card like the ones below.</div>
+  <div style="margin-top:10px"><button>Remove</button></div>
+</div>
+
+<div class="card" style="padding:12px 14px;margin-top:14px">
+  <div class="tname"><span class="n">github</span><span style="font:12px var(--mono,monospace);opacity:.6">1.4.0</span><span class="chip">remote server</span><span class="chip">api.githubcopilot.com
+    <span class="help"><button aria-label="Remote server">?</button><span class="tip">This server runs at its own address, not here, so the sandbox does not reach it. Each call sends it the call’s arguments and the headers set below, and nothing else from the conversation. Only the host is shown, because the rest of an address can hold a key.</span></span></span><span style="margin-left:auto;font-size:12px;opacity:.6">30 s</span></div>
+  <div class="desc">GitHub's MCP server.</div>
+  <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(128,128,128,.25);display:grid;grid-template-columns:200px 1fr auto;gap:6px 10px;align-items:center;font-size:13px">
+    <div><b>Authorization</b><br><span style="color:#2f7d4f;font-size:12px">set</span></div><input type="password" placeholder="Type to replace it" style="padding:7px 9px"><button>Clear</button>
+  </div>
+  <div style="margin-top:10px;font-size:12.5px"><button>Save</button> <span style="opacity:.6">Kept by the agent and never shown again.</span></div>
   <div style="margin-top:10px"><button>Remove</button></div>
 </div>
 

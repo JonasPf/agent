@@ -19,12 +19,14 @@
 <div class="wrap">
 
 <h1>Tools</h1>
-<p class="lede">A tool is either part of the agent or offered by an MCP server in a bundle. Nothing else.</p>
+<p class="lede">A tool is either part of the agent or offered by an MCP server: one in a bundle, or one at an address. Nothing else.</p>
 
 <p>The agent itself holds only the tools that are its handle on itself. Every other tool comes from a
 bundle: an MCP server packaged as an MCP Bundle, living in its own repository, installed like a
-plugin (<a href="adrs.html#adr-085">ADR-085</a>, <a href="adrs.html#adr-088">ADR-088</a>). Adding one
-restarts nothing: the agent keeps running and picks it up on a reload.</p>
+plugin (<a href="adrs.html#adr-085">ADR-085</a>, <a href="adrs.html#adr-088">ADR-088</a>), or from
+a server that runs elsewhere, which the operator adds by its address
+(<a href="adrs.html#adr-095">ADR-095</a>). Adding one restarts nothing: the agent keeps running and
+picks it up on a reload.</p>
 
 <h2>The two kinds</h2>
 
@@ -286,6 +288,47 @@ every tool is handed, and never in a response, which says only whether each is s
 <li>A bundle the image ships is configured like any other and cannot be removed or replaced through the API; nor can a bundle be installed that offers a tool already there.</li>
 <li>An archive that would write outside its own folder, or is larger than a bundle may be, is refused, and a refused install leaves the version that was there.</li>
 <li>A bundle can be installed from an <code>https</code> address, which the agent fetches; any other address is refused.</li>
+</ul>
+</div>
+
+<h2>Remote servers</h2>
+
+<p>A tool can also come from an MCP server that runs elsewhere, reached at an <code>https</code>
+address over MCP's Streamable HTTP transport (<a href="adrs.html#adr-095">ADR-095</a>). The operator
+adds one on the Plugins screen, with <code>POST /plugins/remote</code>: a name of their choosing, the
+address, and the headers it is sent, which is how most such servers take an API key
+(<code>Authorization: Bearer &hellip;</code>). Before it is added the agent asks it what it offers,
+and a server that does not answer, or refuses the headers, is not added, and the answer says why.
+Signing in with OAuth is not offered yet.</p>
+
+<p>Once added it is a plugin like a bundle: listed on the Plugins screen, its tools offered and called
+as a bundle's are, and its instructions in the prompt. It is asked what it offers on every load, all
+remote servers at once and each for ten seconds at most; one that does not answer then is listed with
+why, and its tools are not offered until a load finds it answering. A call connects for that call
+alone, and is bounded at thirty seconds unless the server was added with
+<code>timeout_seconds</code>. Its tools carry no eval cases: their descriptions are its server's.</p>
+
+<p>Nothing of it runs here, so the sandbox does not reach it, and it is handed nothing of the
+conversation but each call's arguments. Its headers are its settings: kept in
+<code>plugins.json</code> as a bundle's values are, changed with <code>PUT
+/plugins/{name}/config</code>, never served, and sent to its own scheme and host alone. A request it
+redirects elsewhere goes without them, and without the address it came from. An address may hold a
+key of its own (some services put one in the path), so it is kept beside the values, in
+<code>remotes.json</code>, readable by the agent alone; every response names only its host, and an
+error the operator or the model reads has the rest taken out. Only <code>https</code> is reached, and
+a header the transport sets itself (<code>Content-Type</code>, <code>Mcp-Session-Id</code> and the
+like) cannot be set in its place. <code>DELETE /plugins/{name}</code> removes the server and what it
+was told.</p>
+
+<div class="ac">
+<h4>Acceptance criteria</h4>
+<ul>
+<li>The operator adds a remote server by its <code>https</code> address, with the headers it needs, on the Plugins screen. Its tools are offered as a bundle's are, and a call of one goes to its address with the headers. The screen names the server's host and whether each header is set; neither a header's value nor the rest of the address is served or sent to the model.</li>
+<li>A remote server that does not answer, or refuses the headers, is not added. One that later refuses them is listed with why, its tools not offered, until a header is set that it takes.</li>
+<li>An address that is not <code>https</code>, a header that is not one or that the transport sets itself, and a name that is not one or is another plugin's are refused, and nothing is added.</li>
+<li>Nor is a bundle installed under a remote server's name.</li>
+<li>Removing a remote server takes its tools and what it was told.</li>
+<li>A remote server's headers go to its own address and to no other, not even one it redirects to, and that one is not told the address it came from.</li>
 </ul>
 </div>
 

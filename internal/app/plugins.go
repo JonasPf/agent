@@ -26,6 +26,7 @@ import (
 const (
 	sourceImage     = "image"
 	sourceInstalled = "installed"
+	sourceRemote    = "remote"
 )
 
 // A bundle's archive, unpacked, and any one file in it, may be this large and
@@ -43,9 +44,11 @@ type Plugin struct {
 	Name        string `json:"name"`
 	Version     string `json:"version"`
 	Description string `json:"description"`
-	// Source is "image" for a bundle the agent ships with and "installed" for
-	// one the operator added.
+	// Source is "image" for a bundle the agent ships with, "installed" for
+	// one the operator added, and "remote" for a server the operator added by
+	// its address (ADR-095), whose Host is all of that address that is shown.
 	Source string   `json:"source,omitempty"`
+	Host   string   `json:"host,omitempty"`
 	Tools  []string `json:"tools"`
 	// Config is what the bundle asks the operator for, and Needs the keys it
 	// cannot run without and has no value for. While it needs any, its tools
@@ -84,15 +87,7 @@ func (a *App) pluginValues() map[string]map[string]string {
 }
 
 func (a *App) savePluginValues(v map[string]map[string]string) error {
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := a.pluginValuesPath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, a.pluginValuesPath())
+	return saveKept(a.pluginValuesPath(), v)
 }
 
 func (a *App) plugin(name string) (Plugin, bool) {
@@ -389,7 +384,8 @@ func (a *App) hConfigurePlugin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, p)
 }
 
-// hDeletePlugin removes a bundle the operator installed, and what it was told.
+// hDeletePlugin removes a bundle the operator installed, or a remote server
+// they added, and what it was told.
 func (a *App) hDeletePlugin(w http.ResponseWriter, r *http.Request) {
 	a.pluginMu.Lock()
 	defer a.pluginMu.Unlock()
@@ -398,12 +394,21 @@ func (a *App) hDeletePlugin(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "no such plugin")
 		return
 	}
-	if p.Source != sourceInstalled {
+	switch p.Source {
+	case sourceInstalled:
+		if err := os.RemoveAll(p.dir); err != nil {
+			fail(w, 500, "%v", err)
+			return
+		}
+	case sourceRemote:
+		recs := a.remoteServers()
+		delete(recs, p.Name)
+		if err := a.saveRemoteServers(recs); err != nil {
+			fail(w, 500, "%v", err)
+			return
+		}
+	default:
 		fail(w, 409, "%s ships with the agent and is removed with it", p.Name)
-		return
-	}
-	if err := os.RemoveAll(p.dir); err != nil {
-		fail(w, 500, "%v", err)
 		return
 	}
 	values := a.pluginValues()

@@ -139,6 +139,9 @@ func (r *Registry) Failures() []LoadFailure {
 // that fails validation is not registered, one that has gone is no longer
 // offered, and the others keep working.
 func (r *Registry) Load(app *App) ([]string, []LoadFailure) {
+	// Remote servers are asked over the network before the lock is taken, so
+	// that one slow to answer holds up no call meanwhile.
+	remote := app.examineRemotes()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.failures = nil
@@ -149,7 +152,11 @@ func (r *Registry) Load(app *App) ([]string, []LoadFailure) {
 		delete(r.tools, name)
 		return true
 	})
-	return r.loadBundles(app), r.failures
+	loaded := r.loadBundles(app)
+	for _, x := range remote {
+		loaded = append(loaded, r.offer(x.p, x.tools)...)
+	}
+	return loaded, r.failures
 }
 
 // SchemasFor returns the tool definitions a session may use, exactly as the

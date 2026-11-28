@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -83,6 +84,15 @@ type bundle struct {
 	// instructions is what the server says about using it, when it says
 	// anything: it goes into the prompt of a conversation that has its tools.
 	instructions string
+	// remote is the address of a remote server (ADR-095), which is reached
+	// there rather than started, with headers; empty for a bundle.
+	remote  string
+	headers map[string]string
+}
+
+// same says whether two are the one plugin.
+func (b *bundle) same(o *bundle) bool {
+	return b.Name == o.Name && b.Dir == o.Dir && b.remote == o.remote
 }
 
 func (b *bundle) label() string { return b.Name + " " + b.Version }
@@ -237,18 +247,7 @@ func (b *bundle) serve(ctx context.Context, a *App, workspace string, reads, env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stderr := &serverLog{}
 	cmd.Stderr = stderr
-	// A question a server asks comes back as the call's result, for the agent
-	// to put to the operator and to try the call again with the answer, maybe
-	// days later; the SDK's own retry would hold the call open for it.
-	opts := &mcp.ClientOptions{Capabilities: clientCapabilities(),
-		MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true}}
-	if progress != nil {
-		opts.ProgressNotificationHandler = func(_ context.Context, req *mcp.ProgressNotificationClientRequest) {
-			progress(req.Params)
-		}
-	}
-	client := mcp.NewClient(&mcp.Implementation{Name: "agent", Version: Version}, opts)
-	cs, err := client.Connect(ctx, &mcp.CommandTransport{Command: cmd, TerminateDuration: time.Second}, nil)
+	cs, err := mcpClient(progress).Connect(ctx, &mcp.CommandTransport{Command: cmd, TerminateDuration: time.Second}, nil)
 	if err != nil {
 		if cmd.Process != nil {
 			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
@@ -268,32 +267,68 @@ func (b *bundle) serve(ctx context.Context, a *App, workspace string, reads, env
 	return cs, stderr, stop, nil
 }
 
+// mcpClient is the client a server is connected with. What the server says of
+// a call's progress goes to progress, when there is one.
+func mcpClient(progress func(*mcp.ProgressNotificationParams)) *mcp.Client {
+	// A question a server asks comes back as the call's result, for the agent
+	// to put to the operator and to try the call again with the answer, maybe
+	// days later; the SDK's own retry would hold the call open for it.
+	opts := &mcp.ClientOptions{Capabilities: clientCapabilities(),
+		MultiRoundTrip: &mcp.MultiRoundTripOptions{Disabled: true}}
+	if progress != nil {
+		opts.ProgressNotificationHandler = func(_ context.Context, req *mcp.ProgressNotificationClientRequest) {
+			progress(req.Params)
+		}
+	}
+	return mcp.NewClient(&mcp.Implementation{Name: "agent", Version: Version}, opts)
+}
+
 // tools asks the bundle's server what it offers. It runs in a directory of
 // its own, made for the question and removed after it: listing is not any
-// conversation's call, and no conversation's files are its to see.
+// conversation's call, and no conversation's files are its to see. A remote
+// server is asked at its address, and says its own version.
 func (b *bundle) tools(a *App) ([]*Tool, error) {
-	scratch, err := os.MkdirTemp("", "bundle-list")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(scratch)
-	// Saying what it has is not a call, and is not given a call's time.
-	ctx, cancel := context.WithTimeout(context.Background(), defaultBundleTimeout*time.Second)
-	defer cancel()
-	env := append(toolBaseEnv(), b.env...)
-	env = append(env, "TMPDIR="+scratch, "HOME="+scratch)
-	cs, stderr, stop, err := b.serve(ctx, a, scratch, nil, env, nil)
-	if err != nil {
-		return nil, fmt.Errorf("its server did not start: %v%s", err, said(stderr))
+	var (
+		cs     *mcp.ClientSession
+		stderr *serverLog
+		stop   func()
+		err    error
+		ctx    context.Context
+		cancel context.CancelFunc
+	)
+	if b.remote != "" {
+		ctx, cancel = context.WithTimeout(context.Background(), remoteListTimeout)
+		defer cancel()
+		if cs, stderr, stop, err = b.serveRemote(ctx, a, nil); err != nil {
+			return nil, fmt.Errorf("its server did not answer: %s", b.hide(err))
+		}
+	} else {
+		scratch, err := os.MkdirTemp("", "bundle-list")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(scratch)
+		// Saying what it has is not a call, and is not given a call's time.
+		ctx, cancel = context.WithTimeout(context.Background(), defaultBundleTimeout*time.Second)
+		defer cancel()
+		env := append(toolBaseEnv(), b.env...)
+		env = append(env, "TMPDIR="+scratch, "HOME="+scratch)
+		if cs, stderr, stop, err = b.serve(ctx, a, scratch, nil, env, nil); err != nil {
+			return nil, fmt.Errorf("its server did not start: %v%s", err, said(stderr))
+		}
 	}
 	defer stop()
 	if ir := cs.InitializeResult(); ir != nil {
 		b.instructions = strings.TrimSpace(ir.Instructions)
+		if b.remote != "" && ir.ServerInfo != nil {
+			b.Version = ir.ServerInfo.Version
+			b.Description = cmp.Or(ir.ServerInfo.Description, ir.ServerInfo.Title)
+		}
 	}
 	var out []*Tool
 	for t, err := range cs.Tools(ctx, nil) {
 		if err != nil {
-			return nil, fmt.Errorf("its server did not list its tools: %v%s", err, said(stderr))
+			return nil, fmt.Errorf("its server did not list its tools: %s%s", b.hide(err), said(stderr))
 		}
 		raw, err := json.Marshal(t.InputSchema)
 		if err != nil {
@@ -398,6 +433,11 @@ func said(stderr *serverLog) string {
 // directory, with what the conversation holds in its environment.
 func (r *Registry) serveIn(ctx context.Context, tc *ToolCtx, b *bundle,
 	progress func(*mcp.ProgressNotificationParams)) (*mcp.ClientSession, *serverLog, func(), error) {
+	// A remote server is not started here, and is handed nothing of the
+	// conversation but the call.
+	if b.remote != "" {
+		return b.serveRemote(ctx, tc.App, progress)
+	}
 	workspace := absOr(tc.App.ensureWorkspace(tc.SessionID))
 	tmp := tc.App.sandbox.TempDir(workspace)
 	_ = os.MkdirAll(tmp, 0o755)
@@ -441,7 +481,7 @@ func (r *Registry) callBundleWith(ctx context.Context, tc *ToolCtx, t *Tool, arg
 	}
 	cs, stderr, stop, err := r.serveIn(cctx, tc, b, progress)
 	if err != nil {
-		res := fail("tool %q: its server did not start: %v", t.Name, err)
+		res := fail("tool %q: its server did not start: %s", t.Name, b.hide(err))
 		res.stderr = stderr.String()
 		return res
 	}
@@ -463,7 +503,7 @@ func (r *Registry) callBundleWith(ctx context.Context, tc *ToolCtx, t *Tool, arg
 		out, err = cs.CallTool(cctx, params)
 	}
 	if err != nil {
-		res := fail("tool %q failed: %v", t.Name, err)
+		res := fail("tool %q failed: %s", t.Name, b.hide(err))
 		res.stderr = stderr.String()
 		return res
 	}
@@ -683,6 +723,9 @@ func (r *Registry) taken(p Plugin, tools []*Tool, replacing bool) string {
 		if have.Source == sourceImage && replacing {
 			return fmt.Sprintf("a bundle named %s ships with the agent, and is replaced with the agent", p.Name)
 		}
+		if have.Source == sourceRemote && replacing {
+			return fmt.Sprintf("a remote server is named %s; remove it first", p.Name)
+		}
 		if !replacing {
 			return fmt.Sprintf("there is already a bundle named %s", p.Name)
 		}
@@ -723,23 +766,36 @@ func (r *Registry) loadBundles(app *App) []string {
 			if root == app.cfg.UserPluginsDir {
 				p.Source = sourceInstalled
 			}
-			if p.Failure == "" {
-				p.Failure = r.taken(p, tools, false)
-			}
-			reason := p.Failure
-			if reason == "" && len(p.Needs) > 0 {
-				reason = "it needs a value for " + strings.Join(p.Needs, ", ") + ", set on the Plugins screen"
-			}
-			r.plugins = append(r.plugins, p)
-			if reason != "" {
-				r.failures = append(r.failures, LoadFailure{Dir: e.Name(), Reason: reason})
-				continue
-			}
-			for _, t := range tools {
-				r.register(t)
-				loaded = append(loaded, t.Name)
-			}
+			loaded = append(loaded, r.offer(p, tools)...)
 		}
+	}
+	return loaded
+}
+
+// offer lists a plugin that was found and registers its tools, unless
+// something is wrong with it or it still needs a value; it answers the tools
+// registered. The caller holds the registry's lock.
+func (r *Registry) offer(p Plugin, tools []*Tool) []string {
+	if p.Failure == "" {
+		p.Failure = r.taken(p, tools, false)
+	}
+	reason := p.Failure
+	if reason == "" && len(p.Needs) > 0 {
+		reason = "it needs a value for " + strings.Join(p.Needs, ", ") + ", set on the Plugins screen"
+	}
+	r.plugins = append(r.plugins, p)
+	if reason != "" {
+		dir := p.Name
+		if p.dir != "" {
+			dir = filepath.Base(p.dir)
+		}
+		r.failures = append(r.failures, LoadFailure{Dir: dir, Reason: reason})
+		return nil
+	}
+	var loaded []string
+	for _, t := range tools {
+		r.register(t)
+		loaded = append(loaded, t.Name)
 	}
 	return loaded
 }

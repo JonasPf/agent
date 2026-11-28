@@ -88,7 +88,10 @@ it. A unit test is welcome alongside, but does not discharge the criterion.
 ## Tools live in bundles, outside this repository
 
 A tool is either built into the agent or offered by an MCP server in a bundle
-([ADR-085](specs/adrs.html#adr-085), [ADR-088](specs/adrs.html#adr-088)).
+([ADR-085](specs/adrs.html#adr-085), [ADR-088](specs/adrs.html#adr-088)), or
+by a remote MCP server the operator adds by its address on the Plugins screen
+([ADR-095](specs/adrs.html#adr-095)); neither kind of plugin lives in this
+repository.
 
 **Built in** are only the agent's handles on itself: `schedule`,
 `session_search`, `skill_read`, `call_model`, `packages`,

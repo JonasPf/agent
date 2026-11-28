@@ -834,12 +834,48 @@ paths:
                       sha256: {type: string}
         "400": {$ref: "#/components/responses/Error"}
 
+  /plugins/remote:
+    post:
+      tags: [plugins]
+      summary: Add a remote MCP server by its https address (ADR-095).
+      description: >-
+        The server is asked what it offers first, and one that does not answer,
+        or refuses the headers, is not added. Its headers become its settings,
+        changed with PUT /plugins/{name}/config and never served back. The
+        address is not served either: the plugin names its host alone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, url]
+              properties:
+                name: {type: string, description: "Letters, digits, hyphens and underscores; no other plugin's."}
+                url: {type: string, description: An https address, with no user name in it.}
+                headers:
+                  type: object
+                  additionalProperties: {type: string}
+                  description: >-
+                    Sent in every request to the server's own scheme and host,
+                    such as Authorization. A header the transport sets itself
+                    (Content-Type, Accept, Mcp-*) is refused.
+                timeout_seconds: {type: integer, minimum: 1, maximum: 3600, description: "Bounds a call; 30 when left out."}
+      responses:
+        "201":
+          description: The server as it is now listed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Plugin"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+
   /plugins/{name}:
     parameters:
       - $ref: "#/components/parameters/PluginName"
     delete:
       tags: [plugins]
-      summary: Remove a bundle the operator installed, and what it was told.
+      summary: Remove a bundle the operator installed, or a remote server, and what it was told.
       responses:
         "204": {description: Removed.}
         "404": {$ref: "#/components/responses/Error"}
@@ -1644,15 +1680,18 @@ components:
 
     Plugin:
       type: object
-      description: One bundle (ADR-085, ADR-087).
+      description: One bundle (ADR-085, ADR-087), or a remote server (ADR-095).
       properties:
         name: {type: string}
         version: {type: string}
         description: {type: string}
         source:
           type: string
-          enum: [image, installed]
-          description: Shipped with the agent, or installed by the operator.
+          enum: [image, installed, remote]
+          description: Shipped with the agent, installed by the operator, or a remote server the operator added.
+        host:
+          type: string
+          description: Where a remote server is. The rest of its address is never served, since it may hold a key.
         tools:
           type: array
           items: {type: string}
