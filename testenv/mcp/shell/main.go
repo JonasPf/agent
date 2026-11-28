@@ -19,7 +19,9 @@
 // which declares an output schema and answers to it, or, asked for a bad
 // answer, does not. It offers resources too: notes.txt and far.txt, which are
 // text, blob.bin, which is not, big.txt, which is a lot of text, and a day's
-// file for any day, from a template.
+// file for any day, from a template. And prompts: summarize, whose topic it
+// completes from a few fruit, and review, which is several messages with a
+// resource among them.
 //
 // Given the one argument "ask", its tools need the operator before they can
 // answer, as MCP's multi round-trip requests have a server say so: greet asks
@@ -191,8 +193,39 @@ var (
 )
 
 func richServer() *mcp.Server {
+	fruit := []string{"apples", "apricots", "bananas"}
 	s := mcp.NewServer(&mcp.Implementation{Name: "rich", Version: "0.0.1"},
-		&mcp.ServerOptions{Instructions: "Call parts before anything else."})
+		&mcp.ServerOptions{Instructions: "Call parts before anything else.",
+			CompletionHandler: func(_ context.Context, req *mcp.CompleteRequest) (*mcp.CompleteResult, error) {
+				var values []string
+				if req.Params.Ref.Name == "summarize" && req.Params.Argument.Name == "topic" {
+					for _, f := range fruit {
+						if strings.HasPrefix(f, req.Params.Argument.Value) {
+							values = append(values, f)
+						}
+					}
+				}
+				return &mcp.CompleteResult{Completion: mcp.CompletionResultDetails{Values: values}}, nil
+			}})
+	s.AddPrompt(&mcp.Prompt{Name: "summarize", Title: "Summarize", Description: "Summarize what is known about a topic.",
+		Arguments: []*mcp.PromptArgument{{Name: "topic", Description: "What to summarize.", Required: true},
+			{Name: "length", Description: "How many sentences."}}},
+		func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+			text := "Summarize what you know about " + req.Params.Arguments["topic"]
+			if n := req.Params.Arguments["length"]; n != "" {
+				text += " in " + n + " sentences"
+			}
+			return &mcp.GetPromptResult{Messages: []*mcp.PromptMessage{
+				{Role: "user", Content: &mcp.TextContent{Text: text + "."}}}}, nil
+		})
+	s.AddPrompt(&mcp.Prompt{Name: "review", Description: "Review the notes."},
+		func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+			return &mcp.GetPromptResult{Messages: []*mcp.PromptMessage{
+				{Role: "user", Content: &mcp.TextContent{Text: "Review these notes."}},
+				{Role: "user", Content: &mcp.EmbeddedResource{Resource: &mcp.ResourceContents{URI: "file:///notes.txt",
+					MIMEType: "text/plain", Text: "a note"}}},
+				{Role: "assistant", Content: &mcp.TextContent{Text: "I will read them closely."}}}}, nil
+		})
 	none := json.RawMessage(`{"type":"object","properties":{}}`)
 	no, yes := false, true
 	s.AddTool(&mcp.Tool{Name: "parts", Title: "Every part", Description: "Answer with every kind of part.", InputSchema: none,

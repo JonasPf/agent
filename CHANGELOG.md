@@ -19,6 +19,10 @@
   answer links to one, the agent can open it, and it can ask any plugin
   in the conversation what it has. On the Plugins screen, Resources on a
   plugin's card lists them, and one opens to its text.
+- **Plugins' prompts are now one `/` away.** Type `/` at the start of a
+  message to see the ready-made prompts your conversation's plugins
+  offer. Pick one, fill in what it asks for (the plugin suggests values
+  as you type), and press Use to send it.
 
 ## 2026-11-26
 

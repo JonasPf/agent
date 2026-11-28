@@ -891,7 +891,42 @@ async function viewSession(v) {
     ta.value = state.composeIn.text;
     state.composeIn = null;
   }
-  ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; };
+  // A conversation's plugins may offer prompts (ADR-098): a / at the start of
+  // the composer offers them above it, narrowed as it goes, asked for once.
+  const sessionId = state.session.id;
+  const menu = el('div', 'pmenu'); menu.hidden = true;
+  const promptBox = el('div', 'pbox');
+  let prompts = null, matches = [];
+  const closeMenu = () => { menu.hidden = true; menu.textContent = ''; matches = []; };
+  const choosePrompt = p => {
+    ta.value = ''; ta.style.height = 'auto';
+    closeMenu();
+    promptBox.textContent = '';
+    promptBox.append(promptForm(sessionId, p, () => { promptBox.textContent = ''; }));
+  };
+  const offerPrompts = async () => {
+    const typed = /^\/(\S*)$/.exec(ta.value);
+    if (!typed) { closeMenu(); return; }
+    if (!prompts) {
+      try { prompts = (await api(`/sessions/${sessionId}/prompts`)).prompts || []; }
+      catch (e) { prompts = []; }
+    }
+    if (ta.value !== typed[0]) return;
+    const q = typed[1].toLowerCase();
+    matches = prompts.filter(p => (p.name + ' ' + (p.title || '')).toLowerCase().includes(q)).slice(0, 8);
+    menu.textContent = '';
+    menu.hidden = !matches.length;
+    for (const p of matches) {
+      const item = el('button', 'pitem'); item.type = 'button';
+      item.append(el('span', 'pn', '/' + p.name), el('span', 'pt', p.description || p.title || ''), el('span', 'ps', p.server));
+      item.onclick = () => choosePrompt(p);
+      menu.append(item);
+    }
+  };
+  ta.oninput = () => {
+    ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px';
+    return offerPrompts();
+  };
   // A keyboard sends on Enter, because that is what a keyboard expects. A touch
   // screen has no comfortable shift, so there Enter is a newline and the button
   // is how a message is sent.
@@ -899,6 +934,9 @@ async function viewSession(v) {
   // and back down to what was being typed when they started.
   const recall = { at: -1, draft: '' };
   ta.onkeydown = e => {
+    // While prompts are offered, Enter takes the first and Escape puts them away.
+    if (matches.length && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); choosePrompt(matches[0]); return; }
+    if (matches.length && e.key === 'Escape') { e.preventDefault(); closeMenu(); return; }
     if (recallStep(e, ta, recall, sentTexts(state.entries))) { e.preventDefault(); ta.oninput(); return; }
     if (!sendsOnEnter(e, hasKeyboard())) return;
     e.preventDefault();
@@ -907,7 +945,6 @@ async function viewSession(v) {
   // A file uploads the moment it is picked and waits above the composer as a
   // chip until the message goes. An upload writes nothing into the conversation,
   // so the message names what it carries, and the agent learns of it there.
-  const sessionId = state.session.id;
   const attached = [];
   const chips = el('div', 'chips');
   const drawChips = () => {
@@ -978,7 +1015,7 @@ async function viewSession(v) {
     }
   };
   const hint = el('div', 'hint', 'Enter sends · Shift+Enter for a new line');
-  foot.append(status, chips, form, hint);
+  foot.append(status, chips, menu, promptBox, form, hint);
   renderStatus();
   // The next call is priced from the catalogue, which the agent keeps; it is
   // not waited for, and the line is drawn again once it is here.
@@ -988,6 +1025,76 @@ async function viewSession(v) {
   // already there. On a touch screen focus would raise the keyboard over what
   // was opened to be read.
   if (hasKeyboard()) ta.focus({ preventScroll: true });
+}
+
+// promptForm fills in a plugin's prompt (ADR-098): each argument asks its
+// server for values as it is typed, and Use sends the prompt as the
+// operator's message, once what it requires is there.
+function promptForm(sid, p, close) {
+  const box = el('div', 'pform');
+  const head = el('div', 'pfhead');
+  head.append(el('span', 'pn', '/' + p.name), el('span', 'ps', p.server));
+  box.append(head);
+  if (p.description) box.append(el('div', 'pfdesc', p.description));
+  const inputs = [];
+  for (const a of p.arguments || []) {
+    const row = el('div', 'parg');
+    const label = el('label', 'pl');
+    label.append(el('span', 'k', a.title || a.name));
+    if (a.required) label.append(el('span', 'req', 'required'));
+    const input = el('input', 'text pargin');
+    input.autocomplete = 'off';
+    input.id = `parg-${p.server}-${p.name}-${a.name}`;
+    label.htmlFor = input.id;
+    const suggestions = el('div', 'psuggs');
+    let asked = 0;
+    input.oninput = async () => {
+      const n = ++asked;
+      const others = {};
+      for (const [k, i] of inputs) if (k !== a.name && i.value.trim()) others[k] = i.value.trim();
+      let r;
+      try { r = await post(`/sessions/${sid}/prompts/complete`, { server: p.server, name: p.name, argument: a.name, value: input.value, arguments: others }); }
+      catch (e) { return; }
+      if (n !== asked) return;
+      suggestions.textContent = '';
+      for (const v of (r && r.values) || []) {
+        if (v === input.value) continue;
+        const s = el('button', 'psug', v); s.type = 'button';
+        s.onclick = () => { input.value = v; suggestions.textContent = ''; };
+        suggestions.append(s);
+      }
+    };
+    row.append(label, input, suggestions);
+    if (a.description) row.append(el('div', 'pd', a.description));
+    inputs.push([a.name, input, a]);
+    box.append(row);
+  }
+  const note = el('div', 'pfnote');
+  const use = el('button', 'btn primary puse', 'Use'); use.type = 'button';
+  const cancel = el('button', 'btn pcancel', 'Cancel'); cancel.type = 'button';
+  cancel.onclick = close;
+  use.onclick = async () => {
+    note.textContent = '';
+    const args = {};
+    for (const [k, i] of inputs) if (i.value.trim()) args[k] = i.value.trim();
+    const missing = inputs.filter(([k, , a]) => a.required && !args[k]).map(([k, , a]) => a.title || k);
+    if (missing.length) { note.append(el('div', 'pfail', `${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} required.`)); return; }
+    // The wait starts when the prompt leaves, as a message's does.
+    if (state.working[sid] == null) state.working[sid] = Date.now();
+    try { await post(`/sessions/${sid}/prompts/use`, { server: p.server, name: p.name, arguments: args }); }
+    catch (e) {
+      delete state.working[sid];
+      note.append(el('div', 'pfail', String(e.message)));
+      renderTranscript();
+      return;
+    }
+    close();
+    renderTranscript();
+    scrollDown();
+  };
+  const bar = el('div', 'pfbar'); bar.append(use, cancel);
+  box.append(note, bar);
+  return box;
 }
 
 // sentTexts is what the operator has typed into this conversation, newest

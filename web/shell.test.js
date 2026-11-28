@@ -2721,6 +2721,87 @@ test('a plugin that offers resources lists them on request, and one opens to its
   assert.match(textOf(rows[1]), /4 B.*application\/octet-stream|application\/octet-stream.*4 B/s);
 });
 
+// A conversation's plugins' prompts (ADR-098) are offered in the composer
+// under /: typing narrows them, one opens to a form for its arguments with
+// what its server suggests, and Use sends it as the operator's message.
+const PROMPTS = { failures: [], prompts: [
+  { server: 'rich', name: 'summarize', title: 'Summarize', description: 'Summarize what is known about a topic.',
+    arguments: [{ name: 'topic', description: 'What to summarize.', required: true }, { name: 'length', description: 'How many sentences.', required: false }] },
+  { server: 'rich', name: 'review', description: 'Review the notes.', arguments: [] }] };
+
+async function promptComposer(routes) {
+  const ctx = load(Object.assign({ '/sessions/S1': { session: session({ id: 'S1' }) }, '/sessions/S1/transcript': [],
+    '/sessions/S1/prompts': PROMPTS }, routes));
+  ctx.location.hash = '#session/S1';
+  vm.runInContext("state.view = 'session'; state.arg = 'S1';", ctx);
+  await ctx.viewSession(node('div'));
+  return { ctx, foot: ctx._id('foot'), ta: vm.runInContext('state.composer', ctx) };
+}
+const offered = foot => findAll(foot, 'pitem').map(i => find(i, 'pn').textContent);
+
+test('typing / at the start of the composer offers the conversation’s prompts, narrowed as it goes', async () => {
+  const { ctx, foot, ta } = await promptComposer();
+  assert.deepStrictEqual(offered(foot), []);
+  assert.strictEqual(sentTo(ctx, 'GET', '/sessions/S1/prompts').length, 0, 'prompts were asked for before a / was typed');
+  ta.value = '/';
+  await ta.oninput();
+  assert.deepStrictEqual(offered(foot), ['/summarize', '/review']);
+  ta.value = '/sum';
+  await ta.oninput();
+  assert.deepStrictEqual(offered(foot), ['/summarize']);
+  assert.match(textOf(findAll(foot, 'pitem')[0]), /Summarize what is known about a topic\..*rich/s, 'a prompt does not say what it is and whose');
+  assert.strictEqual(sentTo(ctx, 'GET', '/sessions/S1/prompts').length, 1, 'the prompts were asked for again on every key');
+  ta.value = 'hello /sum';
+  await ta.oninput();
+  assert.deepStrictEqual(offered(foot), [], 'a / inside a message offers prompts');
+});
+
+test('a prompt opens to its arguments, suggests what its server offers, and Use sends it', async () => {
+  const { ctx, foot, ta } = await promptComposer({ 'POST /sessions/S1/prompts/complete': { values: ['apples', 'apricots'] },
+    'POST /sessions/S1/prompts/use': { ok: true, text: 'Summarize what you know about apples.' } });
+  ta.value = '/sum';
+  await ta.oninput();
+  await findAll(foot, 'pitem')[0].onclick();
+  const form = find(foot, 'pform');
+  assert.ok(form, 'choosing a prompt opens nothing');
+  assert.strictEqual(ta.value, '', 'the / stayed in the composer');
+  assert.deepStrictEqual(offered(foot), []);
+  const [topic] = findAll(form, 'parg');
+  assert.match(textOf(topic), /topic.*required.*What to summarize\./s);
+  const input = find(topic, 'pargin');
+  input.value = 'ap';
+  await input.oninput();
+  assert.deepStrictEqual(JSON.parse(sentTo(ctx, 'POST', '/sessions/S1/prompts/complete')[0].body),
+    { server: 'rich', name: 'summarize', argument: 'topic', value: 'ap', arguments: {} });
+  const suggested = findAll(topic, 'psug');
+  assert.deepStrictEqual(suggested.map(x => x.textContent), ['apples', 'apricots']);
+  suggested[0].onclick();
+  assert.strictEqual(input.value, 'apples');
+  await find(form, 'puse').onclick();
+  const used = sentTo(ctx, 'POST', '/sessions/S1/prompts/use');
+  assert.strictEqual(used.length, 1);
+  assert.deepStrictEqual(JSON.parse(used[0].body), { server: 'rich', name: 'summarize', arguments: { topic: 'apples' } });
+  assert.strictEqual(find(foot, 'pform'), null, 'the form stayed after the prompt was sent');
+});
+
+test('a prompt is not sent without what it requires, and a refused one says why', async () => {
+  const { ctx, foot, ta } = await promptComposer({ 'POST /sessions/S1/prompts/use': { _status: 502, error: 'rich did not give review' } });
+  ta.value = '/';
+  await ta.oninput();
+  await findAll(foot, 'pitem')[0].onclick();
+  await find(find(foot, 'pform'), 'puse').onclick();
+  assert.strictEqual(sentTo(ctx, 'POST', '/sessions/S1/prompts/use').length, 0, 'a prompt went without what it requires');
+  assert.match(textOf(find(find(foot, 'pform'), 'pfail')), /topic is required/);
+  await find(find(foot, 'pform'), 'pcancel').onclick();
+  assert.strictEqual(find(foot, 'pform'), null);
+
+  ta.value = '/rev';
+  await ta.oninput();
+  await findAll(foot, 'pitem')[0].onclick();
+  await find(find(foot, 'pform'), 'puse').onclick();
+  assert.match(textOf(find(find(foot, 'pform'), 'pfail')), /did not give review/);
+});
+
 // ---------- the model dialog ----------
 
 test('the model is chosen in a dialog that says what each costs and how it measured', async () => {
