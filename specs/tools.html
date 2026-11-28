@@ -31,9 +31,9 @@ picks it up on a reload.</p>
 <h2>The two kinds</h2>
 
 <p><strong>Built in.</strong> <code>schedule</code>, <code>session_search</code>,
-<code>skill_read</code>, <code>call_model</code>, and <code>packages</code>
-reach what only the agent holds &mdash; its jobs, its transcripts, its skills, the model key, the
-package store &mdash; and run inside it, as <code>reload_tools</code> does
+<code>skill_read</code>, <code>call_model</code>, <code>packages</code>, and
+<code>resource_read</code> reach what only the agent holds &mdash; its jobs, its transcripts, its
+skills, the model key, the package store, its plugins' servers &mdash; and run inside it, as <code>reload_tools</code> does
 (<a href="adrs.html#adr-086">ADR-086</a>, <a href="adrs.html#adr-092">ADR-092</a>). Each has a manifest and eval cases, compiled in from
 <code>internal/app/builtin/&lt;name&gt;/</code>. The manifest is exactly a function definition
 &mdash; <code>name</code>, <code>description</code>, <code>parameters</code> &mdash; which is what the
@@ -64,6 +64,7 @@ What a page carries is everything a definition cannot: the behaviour, the bounda
 <tr><td><a href="tool-edit.html"><code>edit</code></a></td><td>Replace an exact string in a workspace file.</td></tr>
 <tr><td><a href="tool-packages.html"><code>packages</code></a></td><td>Find and install a program the image does not ship.</td></tr>
 <tr><td><a href="tool-read.html"><code>read</code></a></td><td>Read a file from the session's working directory.</td></tr>
+<tr><td><a href="tool-resource_read.html"><code>resource_read</code></a></td><td>Read a resource a plugin's server offers, or list what they offer.</td></tr>
 <tr><td><a href="tool-schedule.html"><code>schedule</code></a></td><td>Create, list, edit, and delete the jobs that make future work visible.</td></tr>
 <tr><td><a href="tool-session_search.html"><code>session_search</code></a></td><td>Full-text search across transcripts.</td></tr>
 <tr><td><a href="tool-skill_read.html"><code>skill_read</code></a></td><td>Load the full text of a skill.</td></tr>
@@ -189,6 +190,15 @@ one. A resource's text is part of the result, and a link to a resource is named 
 tool that declares an output schema has its structured result checked against it, as MCP says a client
 should, and a result that does not match says so beside its text, which may still be right.</p>
 
+<p>A server may also offer resources to read: files, records, documentation, each named by a URI
+(<a href="adrs.html#adr-097">ADR-097</a>). The model reads them with
+<a href="tool-resource_read.html"><code>resource_read</code></a>, from the plugins the conversation
+has tools of, and a link to one in a result says so. The Plugins screen marks a plugin whose server
+offers them, and the operator lists them there and reads one (<code>GET
+/plugins/{name}/resources</code>, <code>GET /plugins/{name}/resources/read</code>): its text, or its
+type and size when it is not text, since what the agent serves opens on its own address and a
+resource is only the server's word.</p>
+
 <p>A server may say how it is meant to be used (its <code>instructions</code>). What it says goes into
 the prompt of a conversation that has any of its tools, in a section of its own under the bundle's
 name, and into no other. A server that says nothing costs nothing.</p>
@@ -247,6 +257,7 @@ offers no tools until the value is set.</p>
 <li>A question that sends the operator to an address holds the address; once they say they are done there, the call is tried again.</li>
 <li>A server too busy to answer is tried again with what it said, and its answer is the result.</li>
 <li>The Plugins screen gives a bundle tool's title, and what its server says of it (read-only, destructive, idempotent, reaching outside), only where the server said it; nothing is decided from these.</li>
+<li>The Plugins screen says which plugins offer resources; the operator lists a plugin's resources and templates, and reads one: its text, or its type and size when it is not text.</li>
 <li>A bundle that cannot run here &mdash; no manifest, a server that is not a binary, another platform, a command outside the bundle, a tool name already taken, a second bundle of the same name &mdash; is not loaded, and the Plugins screen says why.</li>
 </ul>
 </div>

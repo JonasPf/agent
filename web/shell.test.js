@@ -2695,6 +2695,32 @@ test('a sign-in that cannot start says why on the card', async () => {
   assert.strictEqual(find(card, 'psignlink'), null);
 });
 
+// A plugin's resources (ADR-097) are listed from its card on request, and one
+// opens to its text, or to its type and size when it is not text.
+test('a plugin that offers resources lists them on request, and one opens to its text', async () => {
+  const RICH = plugin({ name: 'rich', version: '0.1.0', tools: [], resources: true });
+  const { ctx, v } = await pluginsScreen([RICH, plugin()], {
+    '/plugins/rich/resources': {
+      resources: [{ uri: 'file:///notes.txt', name: 'notes', description: 'Some notes.', mime_type: 'text/plain' },
+        { uri: 'file:///blob.bin', name: 'blob', mime_type: 'application/octet-stream' }],
+      templates: [{ uri_template: 'file:///days/{day}.txt', name: 'day', description: 'What happened on a day.' }] },
+    '/plugins/rich/resources/read?uri=file%3A%2F%2F%2Fnotes.txt': { contents: [{ uri: 'file:///notes.txt', mime_type: 'text/plain', text: 'a note', bytes: 6 }] },
+    '/plugins/rich/resources/read?uri=file%3A%2F%2F%2Fblob.bin': { contents: [{ uri: 'file:///blob.bin', mime_type: 'application/octet-stream', bytes: 4 }] } });
+  assert.strictEqual(find(pluginCard(v, 'shell'), 'presbtn'), null, 'a plugin that offers none offers to list them');
+  const card = pluginCard(v, 'rich');
+  assert.strictEqual(sentTo(ctx, 'GET', '/plugins/rich/resources').length, 0, 'resources were asked for before anyone looked');
+  await find(card, 'presbtn').onclick();
+  const rows = findAll(card, 'pres');
+  assert.strictEqual(rows.length, 2);
+  assert.match(textOf(rows[0]), /file:\/\/\/notes\.txt.*Some notes\./s);
+  assert.match(textOf(find(card, 'prestemplates')), /file:\/\/\/days\/\{day\}\.txt.*What happened on a day\./s);
+  await find(rows[0], 'presopen').onclick();
+  assert.strictEqual(find(rows[0], 'prestext').textContent, 'a note');
+  await find(rows[1], 'presopen').onclick();
+  assert.strictEqual(find(rows[1], 'prestext'), null, 'bytes were shown as text');
+  assert.match(textOf(rows[1]), /4 B.*application\/octet-stream|application\/octet-stream.*4 B/s);
+});
+
 // ---------- the model dialog ----------
 
 test('the model is chosen in a dialog that says what each costs and how it measured', async () => {

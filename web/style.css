@@ -600,6 +600,15 @@ p.group-note { font-size: var(--t-xs); margin: var(--sp-2) var(--sp-1) 0; }
 .pfrom .pfile { font-size: var(--t-sm); max-width: 100%; }
 .pfrom .purl { flex: 1 1 220px; min-width: 0; }
 .premote .pfrom + .pfrom { margin-top: 8px; }
+.presources { margin-top: 10px; }
+.preslist:not(:empty) { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.pres .presopen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
+.pres .u, .prestpl .u { font: var(--t-xs) var(--mono); overflow-wrap: anywhere; }
+.pres .n, .prestpl .n { font-size: var(--t-sm); }
+.pres .m { font-size: var(--t-xs); color: var(--muted); }
+.pres .pd, .prestpl .pd { font-size: var(--t-xs); color: var(--muted); }
+.prestext { margin: 6px 0 0; padding: 8px 10px; background: var(--code-bg); border-radius: var(--r-sm); font: var(--t-xs) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.prestemplates { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
 .psign { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .psign .psignin { margin-top: 0; }
 .psignout:empty { display: none; }

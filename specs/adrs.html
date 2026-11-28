@@ -3045,6 +3045,32 @@ registration registers the agent anew. A client ID address can be added later wi
 rest, once the operator wants one path readable without the password.</p>
 </div>
 
+<div class="adr" id="adr-097">
+<div class="meta">ADR-097 · accepted · builds on <a href="#adr-085">ADR-085</a> and <a href="#adr-086">ADR-086</a></div>
+<h3>A plugin's resources are read with a builtin, and nothing of them is in the prompt</h3>
+<h4>Context</h4>
+<p>An MCP server may offer resources besides tools: files, records, documentation, by URI, and
+templates that make a URI from a part filled in. Its tools' results link to them. Until now the agent
+read only the pages of MCP Apps, and a link in a result named an address the model had no way to
+open. MCP leaves it to the host how resources reach the model: some hosts put them in the prompt,
+some let the user attach them.</p>
+<h4>Decision</h4>
+<p>The model reads resources with <code>resource_read</code>, a builtin, since it is the agent's
+handle on its own plugins (ADR-086): with no arguments it lists what every plugin of the conversation
+offers, with a plugin what that one offers, with a URI too that resource. It reaches only the plugins
+the conversation has a tool of. Nothing of a plugin's resources goes into the prompt: a link in a
+result says to read it with this tool and from which plugin, and the list is a call away. A
+resource's text is the result up to 32&nbsp;KB; more, and anything not text, is saved under
+<code>tool-output/</code> as a result's parts are. It is offered in every conversation, like the other
+builtins, rather than only in one whose plugins offer resources: a conversation's tools are fixed when
+it starts, and evals run against the bundles that ship. The operator lists and reads them on the
+Plugins screen, text only.</p>
+<h4>Consequences</h4>
+<p>Every prompt carries one more tool definition, about a hundred tokens, cached with the rest. A
+conversation whose plugins offer no resources is told so if the model asks. Subscribing to a
+resource's changes waits for servers that outlive their calls.</p>
+</div>
+
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
 </div>
 </body></html>

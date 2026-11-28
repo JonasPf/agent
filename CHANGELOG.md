@@ -14,6 +14,11 @@
   agent keeps you signed in. A server that won't register the agent
   itself says so; register an app with it by hand, using the redirect
   address shown on the card, and set its Client ID and secret there.
+- **The agent can now read what a plugin offers besides tools.** Some
+  plugins offer files, records or documentation to read. When a tool's
+  answer links to one, the agent can open it, and it can ask any plugin
+  in the conversation what it has. On the Plugins screen, Resources on a
+  plugin's card lists them, and one opens to its text.
 
 ## 2026-11-26
 

@@ -95,7 +95,7 @@ repository.
 
 **Built in** are only the agent's handles on itself: `schedule`,
 `session_search`, `skill_read`, `call_model`, `packages`,
-`reload_tools`. Each has `manifest.json` and `eval.json` under
+`resource_read`, `reload_tools`. Each has `manifest.json` and `eval.json` under
 `internal/app/builtin/<name>/` and its code in `internal/app`. Add one only for
 something a bundle cannot be handed.
 

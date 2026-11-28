@@ -269,7 +269,7 @@ func (a *App) examineRemote(name string, rec remoteRecord, values map[string]str
 		p.Failure = err.Error()
 		return p, nil
 	}
-	p.Version, p.Description = b.Version, b.Description
+	p.Version, p.Description, p.Resources = b.Version, b.Description, b.resources
 	for _, t := range tools {
 		p.Tools = append(p.Tools, t.Name)
 	}

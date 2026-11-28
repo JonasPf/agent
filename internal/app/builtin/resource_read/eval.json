@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "name": "lists what the plugins offer when asked",
+      "prompt": "What documents or other resources do my plugins make available here? Just list them.",
+      "tools": [
+        "resource_read"
+      ],
+      "expect": {
+        "tool": "resource_read",
+        "clean": true
+      }
+    },
+    {
+      "name": "reads a linked resource from the plugin that linked it",
+      "prompt": "The notes plugin's search just linked me to its resource notes://2026/11/28/standup. Read it and tell me what's in it.",
+      "tools": [
+        "resource_read"
+      ],
+      "expect": {
+        "tool": "resource_read",
+        "args": {
+          "server": "notes",
+          "uri": "notes://2026/11/28/standup"
+        }
+      }
+    },
+    {
+      "name": "fills in a template before reading",
+      "prompt": "Earlier you listed the weather plugin's resources, and it offers the template weather://forecast/{city}. Read me the forecast for Lisbon from it.",
+      "tools": [
+        "resource_read"
+      ],
+      "expect": {
+        "tool": "resource_read",
+        "args": {
+          "server": "weather"
+        },
+        "args_match": {
+          "uri": "^weather://forecast/[Ll]isbon$"
+        }
+      }
+    }
+  ]
+}
