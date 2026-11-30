@@ -75,12 +75,17 @@ var linuxDevices = []string{
 // naming them: what software commonly talks on. The operator's own port is not
 // one of them, and is chosen so that it is not — a tool that could reach it
 // could create a conversation holding a credential.
+//
+// A database's port is not among them (ADR-099). A port is allowed to every
+// address at once, and a container on a hosting platform shares a network with
+// other services' databases, the platform's own among them: opening 5432 for
+// one database a conversation works with opened all of those. The operator
+// names one in AGENT_TOOL_PORTS when a conversation needs it.
 var defaultToolPorts = []int{
 	22,      // ssh, and git over it
 	53,      // DNS, when an answer is too large for UDP
 	80, 443, // the web
 	3000, 4000, 5000, 5173, 8000, 8080, 8443, 8888, // development servers
-	3306, 5432, 6379, 27017, // MySQL, Postgres, Redis, MongoDB
 	9418, // git's own protocol
 }
 
