@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-30
+
+- **Tools can no longer connect to databases unless you allow it.** The
+  ports of MySQL, Postgres, Redis and MongoDB (3306, 5432, 6379, 27017)
+  are no longer open to tools by default. A port opens to every address
+  at once, so on a host where the agent shares a network with other
+  services, one opened for your database opened theirs too. If a
+  conversation needs a database, add its port to `AGENT_TOOL_PORTS`.
+
 ## 2026-11-28
 
 - **You can now add MCP servers that run elsewhere, such as GitHub's.**

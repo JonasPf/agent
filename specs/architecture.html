@@ -446,9 +446,12 @@ restricted &mdash; a tool may start a server, it may not reach the operator's.</
 <tr><td>53</td><td>DNS answers too large for UDP (UDP itself is not restricted)</td></tr>
 <tr><td>80, 443</td><td>The web</td></tr>
 <tr><td>3000, 4000, 5000, 5173, 8000, 8080, 8443, 8888</td><td>Development servers</td></tr>
-<tr><td>3306, 5432, 6379, 27017</td><td>MySQL, Postgres, Redis, MongoDB</td></tr>
 <tr><td><code>AGENT_TOOL_PORTS</code></td><td>Named by the operator. It only adds, and never adds the operator's own port.</td></tr>
 </table>
+
+<p>A database's port is not listed: 3306, 5432, 6379 and 27017 are refused until the operator names one.
+A port is allowed to every address at once, and a container on a hosting platform shares a network with
+other services' databases, the platform's own among them (<a href="adrs.html#adr-099">ADR-099</a>).</p>
 
 <p>The operator listens on 7770 by default, which nothing in that list commonly uses, so 8080 stays free
 for the development servers tools start. An operator who moves onto a listed port takes that port from
@@ -478,6 +481,7 @@ operator's port there.</p>
 <li>A confined tool can drive a headless browser, so the web tools work under the sandbox rather than only outside it.</li>
 <li>When nothing is enforcing, the system says so at startup, in <code>/status</code>, and in the interface.</li>
 <li>A confined tool can open TCP connections to the listed ports, and the ports named in <code>AGENT_TOOL_PORTS</code>, and is refused the operator's port and every port nobody named by the operating system rather than by its own good manners.</li>
+<li>A confined tool is refused the ports of MySQL, Postgres, Redis and MongoDB by the operating system until the operator names one in <code>AGENT_TOOL_PORTS</code>.</li>
 <li>The operator's default port is not one tools commonly use; an operator port among the tools' ports is taken from them, and that is said.</li>
 <li>Where the kernel cannot restrict the network, the system says so at startup, in <code>/status</code>, and on the Plugins screen, and files stay confined.</li>
 <li>The agent listens nowhere for its tools: a tool is given no address for the agent and no token, and the policy holds the named ports and not one more.</li>

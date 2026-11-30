@@ -48,7 +48,7 @@ func TestToolsMayConnectToTheCommonPortsAndNotTheOperators(t *testing.T) {
 	if !p.Net {
 		t.Fatal("the policy does not restrict the network")
 	}
-	for _, want := range []int{22, 53, 80, 443, 5432, 8080} {
+	for _, want := range []int{22, 53, 80, 443, 8080} {
 		if !hasPort(p.Ports, want) {
 			t.Errorf("ports = %v, want %d among them", p.Ports, want)
 		}
@@ -60,6 +60,26 @@ func TestToolsMayConnectToTheCommonPortsAndNotTheOperators(t *testing.T) {
 	// the named ports and not one more.
 	if len(p.Ports) != len(s.Ports) {
 		t.Errorf("ports = %v, want only the named ones %v", p.Ports, s.Ports)
+	}
+}
+
+// A database's port is not one a tool may use unless the operator names it
+// (ADR-099). Landlock filters by port and not by address, so a port opened
+// for one database opens every database the container can reach, a hosting
+// platform's own among them, on a network it shares with the agent.
+func TestToolsAreNotGivenDatabasePortsUnlessNamed(t *testing.T) {
+	databases := []int{3306, 5432, 6379, 27017}
+	s := NewSandbox(Config{Addr: ":7770"})
+	for _, port := range databases {
+		if hasPort(s.Ports, port) {
+			t.Errorf("ports = %v include the database port %d", s.Ports, port)
+		}
+	}
+	named := NewSandbox(Config{Addr: ":7770", ToolPorts: "5432 6379"})
+	for _, port := range []int{5432, 6379} {
+		if !hasPort(named.Ports, port) {
+			t.Errorf("ports = %v, want %d once the operator names it", named.Ports, port)
+		}
 	}
 }
 
@@ -153,6 +173,36 @@ func TestAConfinedToolReachesAnAllowedPortAndNotTheOperators(t *testing.T) {
 	// Nor any other port of the agent's: a tool has no way to ask it anything.
 	if ok, out := dial(other.Listener.Addr().String()); ok || !strings.Contains(out, "refused:") {
 		t.Errorf("a confined process was not refused a port nobody named: ok=%v %s", ok, out)
+	}
+}
+
+// From inside a confined process: a database's port is refused by the kernel
+// until the operator names it. Nothing listens there in the test; the kernel's
+// refusal is "permission denied", and a port that is allowed and has nobody on
+// it is "connection refused", so the two are told apart without a database.
+func TestAConfinedToolIsRefusedADatabasesPortUnlessNamed(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	dial := func(toolPorts, addr string) string {
+		s := NewSandbox(Config{DataDir: dir, Workspace: dir, Addr: ":7770", ToolPorts: toolPorts})
+		confinementOrSkip(t, s)
+		if s.Network != "landlock" {
+			notRun(t, "the kernel has no Landlock network rules (%s)", s.NetworkReason)
+		}
+		argv := s.Wrap(exe, dir, filepath.Dir(exe), nil, []string{"-dial", addr})
+		out, _ := exec.Command(argv[0], argv[1:]...).CombinedOutput()
+		return string(out)
+	}
+	for _, addr := range []string{"127.0.0.1:5432", "127.0.0.1:6379", "127.0.0.1:3306", "127.0.0.1:27017"} {
+		if out := dial("", addr); !strings.Contains(out, "permission denied") {
+			t.Errorf("dialling %s with no port named = %q, want the kernel to refuse it", addr, out)
+		}
+	}
+	if out := dial("5432", "127.0.0.1:5432"); strings.Contains(out, "permission denied") {
+		t.Errorf("dialling 5432 once the operator named it = %q, want it let through", out)
 	}
 }
 

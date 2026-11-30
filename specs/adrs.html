@@ -1544,7 +1544,7 @@ has needed one.</p>
 </div>
 
 <div class="adr" id="adr-051">
-<div class="meta">ADR-051 · the tool API is superseded by <a href="#adr-086">ADR-086</a>; the port allow-list stands · amended by <a href="#adr-070">ADR-070</a></div>
+<div class="meta">ADR-051 · the tool API is superseded by <a href="#adr-086">ADR-086</a>; the port allow-list stands, without databases' ports (<a href="#adr-099">ADR-099</a>) · amended by <a href="#adr-070">ADR-070</a></div>
 <h3>A tool reaches the agent on an API of its own, and cannot reach the operator's</h3>
 <h4>Context</h4>
 <p>Tools reached the agent over <code>AGENT_URL</code>, the operator's own API. The filesystem sandbox kept
@@ -3093,6 +3093,28 @@ shown a prompt. Each request starts the server as a call does, in the conversati
 starts with <code>/</code> is still sent as typed if no prompt is chosen. Completion of a resource
 template's part is not offered, since the operator does not type resource addresses. A prompt that
 asks a question of its own before it can be made is refused, saying so.</p>
+</div>
+
+<div class="adr" id="adr-099">
+<div class="meta">ADR-099 · accepted · amends <a href="#adr-051">ADR-051</a>'s port list</div>
+<h3>A tool is not given a database's port unless the operator names it</h3>
+<h4>Context</h4>
+<p>Landlock allows a TCP port to every address at once; it cannot say which host. The default list held
+MySQL's, Postgres's, Redis's and MongoDB's ports so that a conversation could work with a database. A
+container on a hosting platform shares a network with the platform's other services, and those include
+databases: other applications', and often the platform's own, which holds every application's settings
+and environment. Opening 5432 for the one database a conversation meant to use opened all of them, to any
+tool, including one the model was talked into running by a page it read.</p>
+<h4>Decision</h4>
+<p>3306, 5432, 6379 and 27017 leave the default list. An operator whose conversations work with a database
+names its port in <code>AGENT_TOOL_PORTS</code>, knowing what else answers on it where the agent runs.
+Nothing else changes: the web, ssh and git, DNS over TCP, and the development servers' ports stay.</p>
+<h4>Consequences</h4>
+<p>A conversation that connects to a database fails with "permission denied" until its port is named.
+The ports that stay are still open to every address the container can reach, so a service on a shared
+network that listens on one of them, a web page or an administrative API, is still reachable by a tool.
+Closing that needs a boundary that knows addresses, which a port list cannot be; that is left to a
+later decision.</p>
 </div>
 
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
