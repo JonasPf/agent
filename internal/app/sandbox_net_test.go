@@ -16,7 +16,7 @@ import (
 // The filesystem boundary kept a tool out of other sessions' files. It did not
 // keep a tool off the operator's API, which is a port on the same machine and
 // can create a conversation holding a credential. So a tool may open TCP
-// connections only to the ports software commonly talks on, the operator's is
+// connections only to the ports it is given, the web's by default; the operator's is
 // not among them, and the operator's is one nothing else commonly uses.
 
 func policyOf(t *testing.T, argv []string) policy {
@@ -40,7 +40,9 @@ func hasPort(ports []int, want int) bool {
 	return false
 }
 
-func TestToolsMayConnectToTheCommonPortsAndNotTheOperators(t *testing.T) {
+// By default a tool reaches the web and nothing else (ADR-100); the operator
+// names any other port.
+func TestToolsMayConnectToTheWebsPortsAndNotTheOperators(t *testing.T) {
 	s := NewSandbox(Config{Addr: ":7770"})
 	s.Mechanism, s.Network = "landlock", "landlock"
 
@@ -48,9 +50,13 @@ func TestToolsMayConnectToTheCommonPortsAndNotTheOperators(t *testing.T) {
 	if !p.Net {
 		t.Fatal("the policy does not restrict the network")
 	}
-	for _, want := range []int{22, 53, 80, 443, 8080} {
-		if !hasPort(p.Ports, want) {
-			t.Errorf("ports = %v, want %d among them", p.Ports, want)
+	if len(p.Ports) != 2 || !hasPort(p.Ports, 80) || !hasPort(p.Ports, 443) {
+		t.Errorf("ports = %v, want the web's 80 and 443 and nothing else", p.Ports)
+	}
+	named := NewSandbox(Config{Addr: ":7770", ToolPorts: "22 8080"})
+	for _, want := range []int{22, 80, 443, 8080} {
+		if !hasPort(named.Ports, want) {
+			t.Errorf("ports = %v, want %d once 22 and 8080 are named", named.Ports, want)
 		}
 	}
 	if hasPort(p.Ports, 7770) {
@@ -86,12 +92,16 @@ func TestToolsAreNotGivenDatabasePortsUnlessNamed(t *testing.T) {
 // Moving the operator onto a port tools commonly use takes it away from them,
 // and says so, rather than leaving a hole where the boundary was.
 func TestAnOperatorOnACommonPortTakesItFromTools(t *testing.T) {
-	s := NewSandbox(Config{Addr: "127.0.0.1:8080"})
-	if hasPort(s.Ports, 8080) {
-		t.Errorf("ports = %v include the operator's own 8080", s.Ports)
+	s := NewSandbox(Config{Addr: "127.0.0.1:443"})
+	if hasPort(s.Ports, 443) {
+		t.Errorf("ports = %v include the operator's own 443", s.Ports)
 	}
-	if !strings.Contains(s.PortsNote, "8080") {
-		t.Errorf("nothing says 8080 was taken away from tools: %q", s.PortsNote)
+	if !strings.Contains(s.PortsNote, "443") {
+		t.Errorf("nothing says 443 was taken away from tools: %q", s.PortsNote)
+	}
+	named := NewSandbox(Config{Addr: "127.0.0.1:8080", ToolPorts: "8080"})
+	if hasPort(named.Ports, 8080) || !strings.Contains(named.PortsNote, "8080") {
+		t.Errorf("an operator on a named port: ports = %v, note %q", named.Ports, named.PortsNote)
 	}
 }
 
@@ -176,11 +186,12 @@ func TestAConfinedToolReachesAnAllowedPortAndNotTheOperators(t *testing.T) {
 	}
 }
 
-// From inside a confined process: a database's port is refused by the kernel
-// until the operator names it. Nothing listens there in the test; the kernel's
-// refusal is "permission denied", and a port that is allowed and has nobody on
-// it is "connection refused", so the two are told apart without a database.
-func TestAConfinedToolIsRefusedADatabasesPortUnlessNamed(t *testing.T) {
+// From inside a confined process: every port but the web's, a database's
+// among them, is refused by the kernel until the operator names it. Nothing
+// listens there in the test; the kernel's refusal is "permission denied", and
+// a port that is allowed and has nobody on it is "connection refused", so the
+// two are told apart without a server on each.
+func TestAConfinedToolIsRefusedEveryPortButTheWebsUnlessNamed(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -196,13 +207,15 @@ func TestAConfinedToolIsRefusedADatabasesPortUnlessNamed(t *testing.T) {
 		out, _ := exec.Command(argv[0], argv[1:]...).CombinedOutput()
 		return string(out)
 	}
-	for _, addr := range []string{"127.0.0.1:5432", "127.0.0.1:6379", "127.0.0.1:3306", "127.0.0.1:27017"} {
-		if out := dial("", addr); !strings.Contains(out, "permission denied") {
-			t.Errorf("dialling %s with no port named = %q, want the kernel to refuse it", addr, out)
+	for _, port := range []string{"22", "53", "3000", "8080", "9418", "5432", "6379", "3306", "27017"} {
+		if out := dial("", "127.0.0.1:"+port); !strings.Contains(out, "permission denied") {
+			t.Errorf("dialling %s with no port named = %q, want the kernel to refuse it", port, out)
 		}
 	}
-	if out := dial("5432", "127.0.0.1:5432"); strings.Contains(out, "permission denied") {
-		t.Errorf("dialling 5432 once the operator named it = %q, want it let through", out)
+	for _, c := range []struct{ named, port string }{{"", "80"}, {"", "443"}, {"5432", "5432"}, {"8080", "8080"}} {
+		if out := dial(c.named, "127.0.0.1:"+c.port); strings.Contains(out, "permission denied") {
+			t.Errorf("dialling %s with %q named = %q, want it let through", c.port, c.named, out)
+		}
 	}
 }
 

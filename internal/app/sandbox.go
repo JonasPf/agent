@@ -72,22 +72,17 @@ var linuxDevices = []string{
 }
 
 // defaultToolPorts are the TCP ports a tool may connect to without the operator
-// naming them: what software commonly talks on. The operator's own port is not
+// naming them. The operator's own port is not
 // one of them, and is chosen so that it is not — a tool that could reach it
 // could create a conversation holding a credential.
 //
-// A database's port is not among them (ADR-099). A port is allowed to every
-// address at once, and a container on a hosting platform shares a network with
-// other services' databases, the platform's own among them: opening 5432 for
-// one database a conversation works with opened all of those. The operator
-// names one in AGENT_TOOL_PORTS when a conversation needs it.
-var defaultToolPorts = []int{
-	22,      // ssh, and git over it
-	53,      // DNS, when an answer is too large for UDP
-	80, 443, // the web
-	3000, 4000, 5000, 5173, 8000, 8080, 8443, 8888, // development servers
-	9418, // git's own protocol
-}
+// They are the web's and no other (ADR-099, ADR-100). A port is allowed to
+// every address at once, and a container on a hosting platform shares a
+// network with other services: their databases, the platform's own, and
+// administrative pages on the ports development servers use. The web is what
+// the tools in use need; the operator names any other port in
+// AGENT_TOOL_PORTS when a use for it arrives.
+var defaultToolPorts = []int{80, 443}
 
 // sessionDirLabel stands for the working directory in a description that is
 // about every session rather than one.
@@ -128,7 +123,7 @@ func portOf(addr string) int {
 	return n
 }
 
-// toolPorts is the common ports plus the operator's additions, less the port
+// toolPorts is the default ports plus the operator's additions, less the port
 // the operator listens on. Anything that is not a port is dropped, the way a
 // read path that is not there is: a typo must not stop tools from running.
 func toolPorts(extra string, operator int) ([]int, string) {
