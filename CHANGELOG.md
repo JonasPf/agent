@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01
+
+- **Tools now reach only the web.** A tool may connect to ports 80 and
+  443 and no other, until you add one to `AGENT_TOOL_PORTS`. Web search,
+  fetching and browsing pages, and downloads over https work as before.
+  git over ssh (22) and a tool testing a server it started (3000, 8080
+  and the like) now need their port added.
+
 ## 2026-11-30
 
 - **Tools can no longer connect to databases unless you allow it.** The

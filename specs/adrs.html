@@ -1544,7 +1544,7 @@ has needed one.</p>
 </div>
 
 <div class="adr" id="adr-051">
-<div class="meta">ADR-051 · the tool API is superseded by <a href="#adr-086">ADR-086</a>; the port allow-list stands, without databases' ports (<a href="#adr-099">ADR-099</a>) · amended by <a href="#adr-070">ADR-070</a></div>
+<div class="meta">ADR-051 · the tool API is superseded by <a href="#adr-086">ADR-086</a>; the port allow-list stands, narrowed to the web's ports (<a href="#adr-099">ADR-099</a>, <a href="#adr-100">ADR-100</a>) · amended by <a href="#adr-070">ADR-070</a></div>
 <h3>A tool reaches the agent on an API of its own, and cannot reach the operator's</h3>
 <h4>Context</h4>
 <p>Tools reached the agent over <code>AGENT_URL</code>, the operator's own API. The filesystem sandbox kept
@@ -3096,7 +3096,7 @@ asks a question of its own before it can be made is refused, saying so.</p>
 </div>
 
 <div class="adr" id="adr-099">
-<div class="meta">ADR-099 · accepted · amends <a href="#adr-051">ADR-051</a>'s port list</div>
+<div class="meta">ADR-099 · accepted · amends <a href="#adr-051">ADR-051</a>'s port list · narrowed further by <a href="#adr-100">ADR-100</a></div>
 <h3>A tool is not given a database's port unless the operator names it</h3>
 <h4>Context</h4>
 <p>Landlock allows a TCP port to every address at once; it cannot say which host. The default list held
@@ -3115,6 +3115,27 @@ The ports that stay are still open to every address the container can reach, so 
 network that listens on one of them, a web page or an administrative API, is still reachable by a tool.
 Closing that needs a boundary that knows addresses, which a port list cannot be; that is left to a
 later decision.</p>
+</div>
+
+<div class="adr" id="adr-100">
+<div class="meta">ADR-100 · accepted · narrows <a href="#adr-099">ADR-099</a></div>
+<h3>By default a tool reaches the web's ports and no other</h3>
+<h4>Context</h4>
+<p>After the databases' ports left the list, a tool could still connect to ssh's, DNS's, git's and eight
+development servers' ports, at every address the container reaches. On a hosting platform's shared
+network those ports answer too: a reverse proxy's administrative API, a platform's own panel, other
+applications' servers reached without the front door that guards them. A port
+list cannot tell a tool's own development server from those. What the operator uses tools for now is the
+web: search, fetching and browsing pages, and programs that download over https.</p>
+<h4>Decision</h4>
+<p>The default list is 80 and 443. Everything else is named in <code>AGENT_TOOL_PORTS</code> when a use
+for it arrives, by an operator who knows what else answers on it where the agent runs.</p>
+<h4>Consequences</h4>
+<p>git and package managers work over https; git over ssh does not until 22 is named. A tool that starts
+a server cannot connect to it on a development port until that port is named. A DNS answer too large for
+UDP fails; DNS over UDP is not restricted. The web's ports still reach every address, a service on a
+shared network that listens on 80 or 443 included; a boundary that knows addresses is left to a later
+decision.</p>
 </div>
 
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
