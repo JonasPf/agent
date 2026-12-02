@@ -124,9 +124,24 @@ func TestWebFetchReportsARefusalRatherThanReturningItAsThePage(t *testing.T) {
 
 // A fetch that failed is exactly when the caller needs to know the other tool
 // exists. The note used to appear only on a page that came back readable, so a
-// refusal, a 404, or a certificate the agent does not trust left the model with
-// nothing to try next — and what it tried next was the same tool again.
+// refusal or a certificate the agent does not trust left the model with nothing
+// to try next — and what it tried next was the same tool again.
 func TestWebFetchNamesTheBrowserWhenTheFetchFails(t *testing.T) {
+	a := browseApp(t)
+	url := serve(t, "text/html", `<html><body><p>Not for you.</p></body></html>`, 403)
+
+	res := fetchURL(t, a, url)
+	if res.OK {
+		t.Fatalf("a 403 came back as a successful read: %q", res.Content)
+	}
+	if !strings.Contains(res.Error, "web_browse") {
+		t.Errorf("a failed fetch did not name the tool that could still read the page: %q", res.Error)
+	}
+}
+
+// A browser sent to an address with nothing at it is told the same, so what is
+// offered is finding the right one.
+func TestWebFetchOffersNoBrowserForAMissingPage(t *testing.T) {
 	a := browseApp(t)
 	url := serve(t, "text/html", `<html><body><p>No such item.</p></body></html>`, 404)
 
@@ -134,8 +149,24 @@ func TestWebFetchNamesTheBrowserWhenTheFetchFails(t *testing.T) {
 	if res.OK {
 		t.Fatalf("a 404 came back as a successful read: %q", res.Content)
 	}
-	if !strings.Contains(res.Error, "web_browse") {
-		t.Errorf("a failed fetch did not name the tool that could still read the page: %q", res.Error)
+	if strings.Contains(res.Error, "web_browse") || !strings.Contains(res.Error, "links set to true") {
+		t.Errorf("want no browser offered and how to find the address: %q", res.Error)
+	}
+}
+
+// With links set, a link's address follows its text, made absolute.
+func TestWebFetchGivesLinksWhenAsked(t *testing.T) {
+	a := browseApp(t)
+	url := serve(t, "text/html", `<html><body><p><a href="/shop/valve">The valve</a></p></body></html>`, 200)
+
+	if res := fetchURL(t, a, url); !res.OK || strings.Contains(res.Content, "/shop/valve") {
+		t.Errorf("an address was given unasked: %+v", res)
+	}
+	s := newSession(t, a)
+	args, _ := json.Marshal(map[string]any{"url": url, "links": true})
+	res := a.tools.Call(context.Background(), &ToolCtx{App: a, SessionID: s.ID}, "web_fetch", args)
+	if want := "The valve [" + url + "/shop/valve]"; !res.OK || !strings.Contains(res.Content, want) {
+		t.Errorf("content = %q (%s), want %q", res.Content, res.Error, want)
 	}
 }
 

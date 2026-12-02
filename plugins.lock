@@ -43,15 +43,15 @@
   },
   {
     "name": "web-fetch",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "files": {
       "amd64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.1/web-fetch-0.1.1-linux-amd64.mcpb",
-        "sha256": "d82fd5e3b6f58f8b79013f7bd0ebe2de3a288eb207af489410bccda5dcbf2142"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.2/web-fetch-0.1.2-linux-amd64.mcpb",
+        "sha256": "317236d62bbe90f56af195468b4fe61c0a65f42a2c11355e2884a76747df8293"
       },
       "arm64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.1/web-fetch-0.1.1-linux-arm64.mcpb",
-        "sha256": "9b9e46c224ad4adf72b08b1d032723ffc2e825797cd8360b25e6b80fb9e895ad"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.2/web-fetch-0.1.2-linux-arm64.mcpb",
+        "sha256": "8fee20268d0ab7cfb195031d1b664da979bf949655f6ff4a1ebed716fe86f670"
       }
     }
   },
@@ -71,15 +71,15 @@
   },
   {
     "name": "web-browse",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "files": {
       "amd64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-browse-v0.1.1/web-browse-0.1.1-linux-amd64.mcpb",
-        "sha256": "93fd3d70e168db7306b9a3bcb7db4cacdd0249d96eb9f3b8d8fc83d20d91c710"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-browse-v0.1.2/web-browse-0.1.2-linux-amd64.mcpb",
+        "sha256": "a317724f81348f713bc861cae75ad4af41660fb405cebf9070fe5665383b2199"
       },
       "arm64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-browse-v0.1.1/web-browse-0.1.1-linux-arm64.mcpb",
-        "sha256": "90933afb4c74338d15915c957bca5663c9d3a32e53e02b82f16d7d2ca1add343"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-browse-v0.1.2/web-browse-0.1.2-linux-arm64.mcpb",
+        "sha256": "cbe8e121689c7e07a403781da9cee04a2cc778aff3a248339dd21cf2d6abd2a4"
       }
     }
   },
@@ -100,11 +100,11 @@
   {
     "kind": "skill",
     "name": "researching",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "files": {
       "any": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/skill-researching-v0.1.0/researching-0.1.0.zip",
-        "sha256": "61fc2a6fbb9e82929829d075c1d22c0283631bf148eefa4eda034cc3d088e0e3"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/skill-researching-v0.1.1/researching-0.1.1.zip",
+        "sha256": "de0117a32b6dc909e5c312ceee783e0f9d4e252533d9553d39e861987fd74626"
       }
     }
   },
