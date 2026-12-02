@@ -2,6 +2,11 @@
 
 ## 2026-12-02
 
+- **The agent can follow a page's links.** `web_fetch` gives each link's
+  address when asked, instead of leaving the agent to guess it. A missing
+  page no longer sends it to the browser, a browser failure shows its own
+  reason, and research reports say which sites could not be checked.
+
 - **A new conversation gets its name straight away.** The title is asked for
   while the first reply is being worked on, not after it, so a long job no
   longer sits as "New session". One whose first turn failed or was stopped is

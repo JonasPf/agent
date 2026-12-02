@@ -31,6 +31,13 @@ API is its bytes. A document is flattened to text by the same code
 <a href="tool-web_browse.html"><code>web_browse</code></a> uses, so the same page reached either way
 reads the same.</p>
 
+<h2>Links, when asked</h2>
+
+<p>A page flattened to text loses where its links lead, and a model left without them guesses
+addresses. With <code>links</code> set, each link's address follows its text in brackets, resolved
+against where the page was served from. It is off by default: on a page of navigation the addresses
+outweigh the words.</p>
+
 <h2>It says when it was the wrong tool</h2>
 
 <p>This is the whole reason a cheap fetch is safe to offer. Its predecessor was a silent fallback
@@ -60,7 +67,9 @@ failure used to say nothing about <code>web_browse</code> at all &mdash; and wha
 was this tool again, on another URL, until it ran out of guesses.</p>
 
 <p>The error now names <code>web_browse</code>, and says where to stop: a browser is one more attempt,
-not an unlimited one, and a page neither tool can reach is a page to find another way.</p>
+not an unlimited one, and a page neither tool can reach is a page to find another way. Where a browser
+would be told the same &mdash; a 404, a 410, a name that does not resolve &mdash; it is not offered, and
+the error says to find the right address instead of guessing another.</p>
 
 <div class="note">
 <strong>A status is part of the answer.</strong> A page that answers 404 or 500 is reported as a failure that names the code <em>and</em> carries the body the server sent. Hiding either would leave a caller unable to tell a missing page from an empty one.
@@ -79,6 +88,8 @@ not an unlimited one, and a page neither tool can reach is a page to find anothe
 <li>A page that is already readable is returned without that note, whether or not it runs scripts.</li>
 <li>A response of 400 or worse is reported as a failure naming the status code and carrying the body that came with it.</li>
 <li>A fetch that fails &mdash; a status of 400 or worse, or a request that never completed &mdash; names <code>web_browse</code> as the next thing to try, and says to look elsewhere rather than fetch the same URL again if that fails too.</li>
+<li>A 404, a 410, or a name that does not resolve is the exception: no browser is offered, and the error says to find the right address.</li>
+<li>With <code>links</code> set, each link in a document is followed by its absolute address; links within the page and script links are not. Without it, no address is added.</li>
 <li>A document whose own template syntax survives into its text is reported as unrendered however much other text it carries; a page showing a single snippet of markup is not.</li>
 </ul>
 </div>
