@@ -14,7 +14,7 @@ import (
 
 func TestTheListCountsContextAsTheConversationGrows(t *testing.T) {
 	a, _ := modelBackedApp(t, strings.Repeat("A long answer. ", 200))
-	s := newSession(t, a)
+	s := titledSession(t, a)
 	before := listed(t, a, s.ID)
 	sendMessage(t, a, s.ID, "Tell me everything.")
 	after := listed(t, a, s.ID)
@@ -42,7 +42,7 @@ func TestTheListSeesWhatAToolWrote(t *testing.T) {
 	a.or = NewOpenRouter("test-key")
 	a.or.base = srv.URL
 
-	s := newSession(t, a)
+	s := titledSession(t, a)
 	before := listed(t, a, s.ID)
 	sendMessage(t, a, s.ID, "Write the blob.")
 	after := listed(t, a, s.ID)

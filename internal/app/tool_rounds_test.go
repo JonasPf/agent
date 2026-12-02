@@ -55,7 +55,7 @@ func TestATurnRunsAsManyToolRoundsAsTheWorkTakes(t *testing.T) {
 	a.or = NewOpenRouter("test-key")
 	a.or.base = srv.URL
 
-	s := newSession(t, a)
+	s := titledSession(t, a)
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest("POST", "/sessions/"+s.ID+"/messages",
 		strings.NewReader(`{"text":"Build a knowledge base of every study you can find."}`))

@@ -328,7 +328,7 @@ func TestAForkOfARevertedConversationSendsWhatItsOriginSends(t *testing.T) {
 	a.or = NewOpenRouter("test-key")
 	a.or.base = srv.URL
 
-	origin := newSession(t, a)
+	origin := titledSession(t, a)
 	growTurns(t, a, origin, 3)
 	if w := revertTo(t, a, origin.ID, seqOf(t, a, origin.ID, "question-02")); w.Code != 200 {
 		t.Fatalf("revert: status %d (%s)", w.Code, w.Body.String())

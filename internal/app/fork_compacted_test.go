@@ -10,7 +10,7 @@ import (
 // and whose second it kept word for word.
 func compactedConversation(t *testing.T, a *App) *Session {
 	t.Helper()
-	s := newSession(t, a)
+	s := titledSession(t, a)
 	a.append(s.ID, Entry{Type: "message", Role: "user", Text: "What does the old sensor read?"})
 	folded := a.append(s.ID, Entry{Type: "message", Role: "assistant", Text: "FOLDED-ANSWER: it reads 41 degrees"})
 	a.append(s.ID, Entry{Type: "message", Role: "user", Text: "And the new one?"})
