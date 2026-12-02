@@ -65,6 +65,17 @@ func newSession(t *testing.T, a *App) *Session {
 	return s
 }
 
+// titledSession is a conversation that already has a name, so no title call runs
+// beside its turns: for a test whose stand-in model counts the calls it gets.
+func titledSession(t *testing.T, a *App) *Session {
+	t.Helper()
+	s, err := a.store.UpdateSession(newSession(t, a).ID, func(x *Session) { x.Title = "Named" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 // A file uploaded to a session lands in that session's working directory, which
 // is where its tools run.
 func TestUploadLandsInTheSessionWorkingDirectory(t *testing.T) {

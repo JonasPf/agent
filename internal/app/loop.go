@@ -364,7 +364,12 @@ func (a *App) sendTurn(sessionID string, opts turnOpts) error {
 		if live == nil {
 			return
 		}
-		first := a.lastUserTurn(live.ID).IsZero()
+		// Named beside the turn, not after it: a long first turn left the
+		// conversation "New session" while it ran, and one that failed left it
+		// so for good. The queue waits for the title all the same, so the
+		// conversation is not idle with one still on its way.
+		titled := a.startTitle(ctx, live.ID, text)
+		defer titled()
 		before := len(a.store.Entries(live.ID))
 		if err := a.runTurn(ctx, live, opts); err != nil {
 			// A turn the operator stopped did not fail: it ended where they
@@ -384,10 +389,6 @@ func (a *App) sendTurn(sessionID string, opts turnOpts) error {
 			// What the turn wrote before it failed is in the conversation, and
 			// is sent again with every call of the next turn unless folded now.
 			a.maybeCompact(ctx, live)
-			return
-		}
-		if first {
-			a.titleIfNeeded(ctx, live, text)
 		}
 	})
 	return nil

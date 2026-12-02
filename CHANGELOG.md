@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02
+
+- **A new conversation gets its name straight away.** The title is asked for
+  while the first reply is being worked on, not after it, so a long job no
+  longer sits as "New session". One whose first turn failed or was stopped is
+  named too, and one already left unnamed gets a name at your next message.
+
 ## 2026-12-01
 
 - **Tools now reach only the web.** A tool may connect to ports 80 and

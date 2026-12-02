@@ -9,31 +9,32 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
-// titleModel answers a conversation's first turn with a plain reply and its
-// second call — the title — with whatever the test gives it. A turn that calls
-// no tools makes one call, so the second request is the titler's, and the test
-// keeps it to read what the titler was sent.
+// titleModel answers a conversation's turns with a plain reply and the titler
+// with whatever the test gives it, and keeps the titler's request to read what
+// it was sent. The two are told apart by their instruction: they run side by
+// side, so neither arrives at a known position.
 func titleModel(t *testing.T, title func(w http.ResponseWriter)) (*httptest.Server, func() ChatRequest) {
 	t.Helper()
+	return modelServer(t, func(w http.ResponseWriter, _ *http.Request) { streamText(w, "Done.") }, title)
+}
+
+func modelServer(t *testing.T, turn func(http.ResponseWriter, *http.Request), title func(w http.ResponseWriter)) (*httptest.Server, func() ChatRequest) {
+	t.Helper()
 	var mu sync.Mutex
-	var calls int
 	var titled ChatRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		calls++
-		n := calls
-		if n == 2 {
+		if strings.Contains(string(body), "You name conversations.") {
+			mu.Lock()
 			_ = json.Unmarshal(body, &titled)
-		}
-		mu.Unlock()
-		if n == 2 {
+			mu.Unlock()
 			title(w)
 			return
 		}
-		streamText(w, "Done.")
+		turn(w, r)
 	}))
 	t.Cleanup(srv.Close)
 	return srv, func() ChatRequest {
@@ -51,22 +52,33 @@ func streamText(w http.ResponseWriter, text string) {
 	fmt.Fprint(w, "data: [DONE]\n\n")
 }
 
-// firstTurn sends a new conversation its first message over the API and waits
-// for the turn, and the title that follows it, to finish.
-func firstTurn(t *testing.T, srv *httptest.Server, text string) (*App, *Session) {
+// titleApp is an app on the stand-in model, with one new conversation.
+func titleApp(t *testing.T, srv *httptest.Server) (*App, *Session) {
 	t.Helper()
 	a := newTestApp(t)
 	a.or = NewOpenRouter("test-key")
 	a.or.base = srv.URL
-	s := newSession(t, a)
+	return a, newSession(t, a)
+}
+
+func sayTo(t *testing.T, a *App, sessionID, text string) {
+	t.Helper()
 	body, _ := json.Marshal(map[string]string{"text": text})
-	req := httptest.NewRequest("POST", "/sessions/"+s.ID+"/messages", strings.NewReader(string(body)))
+	req := httptest.NewRequest("POST", "/sessions/"+sessionID+"/messages", strings.NewReader(string(body)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	a.routes().ServeHTTP(w, req)
 	if w.Code >= 300 {
 		t.Fatalf("send: status %d (%s)", w.Code, w.Body.String())
 	}
+}
+
+// firstTurn sends a new conversation its first message over the API and waits
+// for the turn and its title to finish.
+func firstTurn(t *testing.T, srv *httptest.Server, text string) (*App, *Session) {
+	t.Helper()
+	a, s := titleApp(t, srv)
+	sayTo(t, a, s.ID, text)
 	settle(t, a, s.ID)
 	return a, s
 }
@@ -126,5 +138,95 @@ func TestAFailedTitleFallsBackToTheMessage(t *testing.T) {
 	a, s := firstTurn(t, srv, voiceoverRequest)
 	if got, want := sessionTitle(t, a, s.ID), "Make a voiceover for this clip"; got != want {
 		t.Errorf("title = %q, want the message's first line %q", got, want)
+	}
+}
+
+// "A session is titled while its first turn runs": a turn of forty rounds left
+// the conversation "New session" for as long as it lasted.
+func TestATitleArrivesWhileTheFirstTurnIsStillRunning(t *testing.T) {
+	release := make(chan struct{})
+	srv, _ := modelServer(t, func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		streamText(w, "Done.")
+	}, func(w http.ResponseWriter) { streamText(w, "Voiceover for a clip") })
+	a, s := titleApp(t, srv)
+	sayTo(t, a, s.ID, voiceoverRequest)
+
+	deadline := time.Now().Add(3 * time.Second)
+	for sessionTitle(t, a, s.ID) != "Voiceover for a clip" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	got, busy := sessionTitle(t, a, s.ID), a.Busy(s.ID)
+	close(release)
+	settle(t, a, s.ID)
+	if got != "Voiceover for a clip" || !busy {
+		t.Errorf("during the first turn: title = %q, working = %v; want the title while it works", got, busy)
+	}
+}
+
+// A first turn that fails still leaves a named conversation.
+func TestAConversationWhoseFirstTurnFailsIsTitled(t *testing.T) {
+	srv, _ := modelServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"error":{"message":"no such model"}}`, http.StatusBadRequest)
+	}, func(w http.ResponseWriter) { streamText(w, "Voiceover for a clip") })
+	a, s := firstTurn(t, srv, voiceoverRequest)
+	if got := sessionTitle(t, a, s.ID); got != "Voiceover for a clip" {
+		t.Errorf("title = %q after a failed first turn, want %q", got, "Voiceover for a clip")
+	}
+}
+
+// One left untitled — by a restart, or before titles stopped waiting for the
+// turn — is named at its next message, from its first.
+func TestAnUntitledConversationIsTitledFromItsFirstMessageAtTheNext(t *testing.T) {
+	srv, sent := titleModel(t, func(w http.ResponseWriter) { streamText(w, "Voiceover for a clip") })
+	a, s := titleApp(t, srv)
+	a.append(s.ID, Entry{Type: "message", Role: "user", Text: voiceoverRequest})
+	sayTo(t, a, s.ID, "and what about now?")
+	settle(t, a, s.ID)
+	if got := sessionTitle(t, a, s.ID); got != "Voiceover for a clip" {
+		t.Errorf("title = %q, want %q", got, "Voiceover for a clip")
+	}
+	req := sent()
+	if len(req.Messages) != 2 {
+		t.Fatalf("the titler was sent %d messages, want 2", len(req.Messages))
+	}
+	if text, _ := req.Messages[1].Content.(string); !strings.Contains(text, voiceoverRequest) {
+		t.Errorf("the titler was sent %q, want the first message", text)
+	}
+}
+
+// Stopping a first turn stops its title call with it, and the conversation is
+// named after the message.
+func TestAConversationWhoseFirstTurnIsStoppedIsTitled(t *testing.T) {
+	hold := func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
+	var mu sync.Mutex
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.ReadAll(r.Body)
+		mu.Lock()
+		asked++
+		mu.Unlock()
+		hold(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	a, s := titleApp(t, srv)
+	sayTo(t, a, s.ID, voiceoverRequest)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		n := asked
+		mu.Unlock()
+		if n == 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	callAPI(t, a, "POST", "/sessions/"+s.ID+"/cancel", nil)
+	settle(t, a, s.ID)
+	if got, want := sessionTitle(t, a, s.ID), "Make a voiceover for this clip"; got != want {
+		t.Errorf("title = %q after a stopped first turn, want %q", got, want)
 	}
 }
