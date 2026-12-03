@@ -80,6 +80,9 @@ const (
 	// call at all. Three attempts covers a blip and a rate limit without turning
 	// an outage into a long wait, which the scheduler's own backoff handles.
 	chatAttempts = 3
+	// inFlightAttempts is for credit held by calls still running, which takes
+	// as long as they do: with the doubling wait, about a minute.
+	inFlightAttempts = 6
 	// chatBudget bounds the whole call, retries included, so a job on a twenty
 	// minute cadence cannot be held by one turn for an hour.
 	chatBudget = 15 * time.Minute
@@ -91,6 +94,9 @@ type statusError struct {
 	code       int
 	msg        string
 	retryAfter time.Duration
+	// inFlight says the balance is reserved by calls still running, the one 402
+	// that passes without the operator doing anything.
+	inFlight bool
 }
 
 func (e *statusError) Error() string { return e.msg }
@@ -106,7 +112,7 @@ func retryableChat(err error) bool {
 	}
 	var st *statusError
 	if errors.As(err, &st) {
-		return st.code == 408 || st.code == 409 || st.code == 425 ||
+		return st.inFlight || st.code == 408 || st.code == 409 || st.code == 425 ||
 			st.code == 429 || st.code >= 500
 	}
 	return !errors.Is(err, context.Canceled)
@@ -121,7 +127,8 @@ func (o *OpenRouter) Chat(ctx context.Context, req ChatRequest, onDelta func(str
 	defer cancel()
 
 	var last error
-	for attempt := 1; attempt <= chatAttempts; attempt++ {
+	attempts := chatAttempts
+	for attempt := 1; attempt <= attempts; attempt++ {
 		if attempt > 1 {
 			if err := o.waitBeforeRetry(ctx, attempt, last); err != nil {
 				return nil, last
@@ -132,11 +139,15 @@ func (o *OpenRouter) Chat(ctx context.Context, req ChatRequest, onDelta func(str
 			return res, nil
 		}
 		last = err
+		var st *statusError
+		if errors.As(err, &st) && st.inFlight {
+			attempts = inFlightAttempts
+		}
 		if started || ctx.Err() != nil || !retryableChat(err) {
 			return nil, err
 		}
 	}
-	return nil, fmt.Errorf("after %d attempts: %w", chatAttempts, last)
+	return nil, fmt.Errorf("after %d attempts: %w", attempts, last)
 }
 
 // waitBeforeRetry sleeps between attempts, honouring a Retry-After the upstream
@@ -409,12 +420,16 @@ func (o *OpenRouter) chatOnce(ctx context.Context, req ChatRequest, onDelta func
 	if resp.StatusCode != 200 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		msg := fmt.Sprintf("openrouter %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		inFlight := resp.StatusCode == 402 && strings.Contains(msg, `"in_flight_budget_exhausted"`)
 		switch resp.StatusCode {
 		case 401, 402, 403, 404:
+			if inFlight {
+				break
+			}
 			return nil, started, &PermanentError{msg}
 		}
 		return nil, started, &statusError{code: resp.StatusCode, msg: msg,
-			retryAfter: retryAfter(resp.Header.Get("Retry-After"))}
+			retryAfter: retryAfter(resp.Header.Get("Retry-After")), inFlight: inFlight}
 	}
 
 	res := &ChatResult{}

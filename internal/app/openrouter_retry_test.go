@@ -96,6 +96,51 @@ func TestAPermanentFailureIsNotRetried(t *testing.T) {
 	}
 }
 
+// inFlightRefusal is the 402 the gateway sends when the calls still running have
+// the balance reserved: the account is not empty, and it says to ask again.
+func inFlightRefusal(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "0")
+	http.Error(w, `{"error":{"message":"This request would exceed your available credits given your current in-flight requests.","code":402,"metadata":{"reason":"in_flight_budget_exhausted"}}}`, 402)
+}
+
+// The calls holding the balance can take longer to finish than a blip lasts, so
+// this refusal is given more attempts than one.
+func TestCreditHeldByRunningCallsIsWaitedFor(t *testing.T) {
+	var n int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if atomic.AddInt32(&n, 1) < inFlightAttempts {
+			inFlightRefusal(w)
+			return
+		}
+		sse(w, "ok")
+	}))
+	defer srv.Close()
+
+	if _, err := retryClient(srv).Chat(context.Background(), ChatRequest{Model: "m"}, nil); err != nil {
+		t.Fatalf("Chat failed: %v", err)
+	}
+	if got := atomic.LoadInt32(&n); got != inFlightAttempts {
+		t.Errorf("made %d attempts, want %d", got, inFlightAttempts)
+	}
+}
+
+func TestWaitingForHeldCreditIsBounded(t *testing.T) {
+	var n int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&n, 1)
+		inFlightRefusal(w)
+	}))
+	defer srv.Close()
+
+	_, err := retryClient(srv).Chat(context.Background(), ChatRequest{Model: "m"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "in-flight requests") {
+		t.Fatalf("error = %v, want the refusal that caused it", err)
+	}
+	if got := atomic.LoadInt32(&n); got != inFlightAttempts {
+		t.Errorf("made %d attempts, want %d", got, inFlightAttempts)
+	}
+}
+
 // A malformed request fails the same way every time.
 func TestABadRequestIsNotRetried(t *testing.T) {
 	var n int32

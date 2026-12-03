@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-03
+
+- **A turn no longer fails the moment credit is tied up.** When the gateway
+  refuses a call because the ones still running have the balance reserved, the
+  agent waits and asks again, for about a minute. An account that is out of
+  credit still fails at once.
+
 ## 2026-12-02
 
 - **The agent can follow a page's links.** `web_fetch` gives each link's
