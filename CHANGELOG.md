@@ -2,6 +2,11 @@
 
 ## 2026-12-03
 
+- **Pictures and PDFs are no longer read as gibberish.** `read` and
+  `web_fetch` now say what such a file is and how to open it, instead of
+  filling the conversation with its bytes. A site's proof-of-work bot check is
+  reported as one rather than passed off as the page.
+
 - **A turn no longer fails the moment credit is tied up.** When the gateway
   refuses a call because the ones still running have the balance reserved, the
   agent waits and asks again, for about a minute. An account that is out of
