@@ -1,15 +1,15 @@
 [
   {
     "name": "files",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "files": {
       "amd64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/files-v0.1.1/files-0.1.1-linux-amd64.mcpb",
-        "sha256": "94222039641351219765fcc64074e93a0deacae7e157198ce66afcf09a2fddaf"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/files-v0.1.2/files-0.1.2-linux-amd64.mcpb",
+        "sha256": "a12de581e83ddf83bdd8be6f34f3460ec3fd4ac95b4f91e6d72bbb804b311e46"
       },
       "arm64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/files-v0.1.1/files-0.1.1-linux-arm64.mcpb",
-        "sha256": "9a9aab759a530a3de8428ba3270817f293cc1c486417b348b9ea5198d5035d5f"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/files-v0.1.2/files-0.1.2-linux-arm64.mcpb",
+        "sha256": "54ba4949625a09ea28e21032772a74b8f7deee914055c7155cf46c0146ddaf28"
       }
     }
   },
@@ -43,15 +43,15 @@
   },
   {
     "name": "web-fetch",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "files": {
       "amd64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.2/web-fetch-0.1.2-linux-amd64.mcpb",
-        "sha256": "317236d62bbe90f56af195468b4fe61c0a65f42a2c11355e2884a76747df8293"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.3/web-fetch-0.1.3-linux-amd64.mcpb",
+        "sha256": "238933af92360842a0b57dc45a2682ac0db740fd8b9cedcc88942d15437405c0"
       },
       "arm64": {
-        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.2/web-fetch-0.1.2-linux-arm64.mcpb",
-        "sha256": "8fee20268d0ab7cfb195031d1b664da979bf949655f6ff4a1ebed716fe86f670"
+        "url": "https://github.com/JonasPf/agent-plugins/releases/download/web-fetch-v0.1.3/web-fetch-0.1.3-linux-arm64.mcpb",
+        "sha256": "3d9d8a5bab793397c711e662fbb9c231408f71c74697672f3b29f7cf92c5b9b4"
       }
     }
   },

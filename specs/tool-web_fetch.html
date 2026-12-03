@@ -59,6 +59,13 @@ words &mdash; did not render, however much navigation and footer it carries arou
 threshold cannot see this: it measures the whole document, and a shell with a large menu clears it
 comfortably while its content is still unwritten.</p>
 
+<h2>What is not a page</h2>
+
+<p>A body that is not text, such as a PDF, fails naming its type and how to read it. A proof-of-work
+bot check arrives with a success status and text asking for cookies, so passed on it reads as the
+page; it fails as a bot check instead. No browser is offered for it: the agent does not work its way
+past a check, and looks elsewhere or asks the operator.</p>
+
 <h2>A failure says it too</h2>
 
 <p>A refusal, a missing page, or a connection that never answered is the moment the caller most needs
@@ -89,6 +96,8 @@ the error says to find the right address instead of guessing another.</p>
 <li>A response of 400 or worse is reported as a failure naming the status code and carrying the body that came with it.</li>
 <li>A fetch that fails &mdash; a status of 400 or worse, or a request that never completed &mdash; names <code>web_browse</code> as the next thing to try, and says to look elsewhere rather than fetch the same URL again if that fails too.</li>
 <li>A 404, a 410, or a name that does not resolve is the exception: no browser is offered, and the error says to find the right address.</li>
+<li>A body that is not text fails, naming its type and how to read it, and returns none of its bytes.</li>
+<li>A proof-of-work bot check served as a success is reported as a failure naming it, with no browser offered.</li>
 <li>With <code>links</code> set, each link in a document is followed by its absolute address; links within the page and script links are not. Without it, no address is added.</li>
 <li>A document whose own template syntax survives into its text is reported as unrendered however much other text it carries; a page showing a single snippet of markup is not.</li>
 </ul>
