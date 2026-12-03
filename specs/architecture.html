@@ -211,6 +211,11 @@ connection are retried, with the wait doubling from two seconds and a <code>Retr
 honoured when the upstream sends one. An exhausted account, a rejected key, a withdrawn model, and a
 malformed request are not: they would fail identically and would delay the breaker that should trip.</p>
 
+<p>One 402 is not an exhausted account. The gateway reserves credit for every call still running and
+refuses a new one that would not fit beside them (<code>in_flight_budget_exhausted</code>). That
+passes when they finish, so it is retried, up to six attempts in all: about a minute of doubling
+waits, or what <code>Retry-After</code> asks.</p>
+
 <p>Retrying stops the moment the answer begins arriving. The deltas are already on the operator's
 screen and counted against the session, so a second attempt would say the first half twice; a stream
 that breaks mid-answer is reported as a failure instead. The whole call, retries included, is bounded
@@ -221,6 +226,7 @@ at fifteen minutes, so one turn cannot hold a job that wakes every twenty.</p>
 <ul>
 <li>A rate limit or a 5xx is retried; the call succeeds if a later attempt does.</li>
 <li>An exhausted account, a rejected key, a withdrawn model, or a malformed request is attempted once.</li>
+<li>A refusal because running calls hold the balance is retried up to six attempts; the call succeeds if a later one does.</li>
 <li>A failure after the first token of the answer is not retried, and what was streamed is streamed once.</li>
 <li>Attempts are bounded, and the error reported after the last one carries the failure that caused it.</li>
 <li>A cancelled turn stops without working through its remaining attempts.</li>
