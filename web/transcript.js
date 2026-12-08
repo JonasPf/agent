@@ -84,6 +84,7 @@ function callPreview(args) {
 const FAILURES = ['job_error', 'error'];
 
 function eventLabel(e) {
+  if (e && e.event_kind === 'trim') return 'OLD TOOL RESULTS CLEARED';
   return String((e && e.event_kind) || 'event').replace(/_/g, ' ').toUpperCase();
 }
 
@@ -368,6 +369,22 @@ function transcriptRows(entries) {
   return rows;
 }
 
+// justCompacted is what the conversation was last made smaller by, when nothing
+// has been said since: its newest compaction, or the clearing of old tool
+// results. It is what the line above the composer reports, so the operator who
+// comes back to the conversation sees that it changed under them, and the line
+// goes once they write. What a revert took back is not counted.
+function justCompacted(entries) {
+  const live = liveEntries(entries);
+  for (let i = live.length - 1; i >= 0; i--) {
+    const e = live[i];
+    if (e.type === 'message' && e.role === 'user') return null;
+    if (e.type === 'compaction') return { kind: 'compaction', entry: e };
+    if (e.type === 'event' && e.event_kind === 'trim') return { kind: 'trim', entry: e };
+  }
+  return null;
+}
+
 // cacheState is the live cache as the status line shows it: how much of the
 // conversation the provider holds, and, where the agent's own marker chose the
 // lifetime, how long it has left. A provider that caches on its own reports no
@@ -436,7 +453,7 @@ function snippetParts(snippet) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { toolResult, resultBody, resultPreview, callBody, callPreview,
-    eventLabel, eventDetail, eventTime, isFailure,
+    eventLabel, eventDetail, eventTime, isFailure, justCompacted,
     speaker, bubbleClass, workSummary, messageTime, runTime, lateBy, jobCost, splitSessionIds, mentionPath,
     waitingLabel, conversationText, transcriptRows, snippetParts, takenBack, liveEntries,
     cacheState, cacheLabel, nextCall, cacheHit, callLine };

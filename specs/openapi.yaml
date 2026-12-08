@@ -1734,7 +1734,8 @@ components:
         job_id: {type: string, description: Set when a job's wake produced the entry.}
         due_at: {type: string, format: date-time}
         status: {type: string, enum: [fired, not_fired]}
-        event_kind: {type: string}
+        event_kind: {type: string, description: "What a log line records. `trim` is old tool results cleared before anything is summarised: covers_through names the last entry it reaches, and tokens_before and tokens_after say what it freed."}
+        reasoning: {type: string, description: "On an assistant entry, what the model thought before it answered. For reading; it is never sent back to the model."}
         usage:
           type: object
           properties:

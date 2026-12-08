@@ -35,7 +35,7 @@ private one of its own, so a session is always something a person started and ca
 <tr><td><code>enabled_tools</code></td><td>Tool names defined in this session's prompt. Absent means all. Fixed for the session's life.</td></tr>
 <tr><td><code>enabled_skills</code></td><td>Skill names indexed in this session's prompt. Absent means every skill that was on by default when it started (<a href="adrs.html#adr-050">ADR-050</a>). Fixed for the session's life.</td></tr>
 <tr><td><code>env</code></td><td>The names of the environment variables this conversation's tools and checks receive. The values are the operator's, set when the conversation is started or forked and changeable at any time, because no prompt reads them. A value is stored beside the transcript, outside every tool's reach, and no route returns it and no export carries it: what can be read is which names are set (<a href="adrs.html#adr-068">ADR-068</a>).</td></tr>
-<tr><td><code>compact_at_tokens</code></td><td>The projected size at which the conversation compacts. Default eighty thousand. Not configuration: no prompt reads it, so it can be changed at any time (<a href="adrs.html#adr-060">ADR-060</a>).</td></tr>
+<tr><td><code>compact_at_tokens</code></td><td>The projected size at which the conversation compacts. Default two hundred thousand. Not configuration: no prompt reads it, so it can be changed at any time (<a href="adrs.html#adr-060">ADR-060</a>).</td></tr>
 <tr><td><code>keep_verbatim_tokens</code></td><td>How much of the tail a compaction leaves untouched. Default ten thousand, and at most half of <code>compact_at_tokens</code>. Changeable at any time, like it.</td></tr>
 </table>
 
@@ -374,7 +374,7 @@ change" supports a conclusion that "checked once" does not.</p>
 what is sent, by a written summary of them. The recent turns are left exactly as they are. The session
 keeps its identifier, its jobs, its files, and its history.</p>
 
-<pre><code>BEFORE — 80,000 tokens              AFTER — 14,000 tokens
+<pre><code>BEFORE — 200,000 tokens             AFTER — 24,000 tokens
 ┌─────────────────────────┐         ┌─────────────────────────┐
 │ system prompt    4,000  │         │ system prompt    4,000  │
 ├─────────────────────────┤         ├─────────────────────────┤
@@ -390,10 +390,22 @@ keeps its identifier, its jobs, its files, and its history.</p>
 │ turn 40                 │         │ turn 40                 │
 └─────────────────────────┘         └─────────────────────────┘</code></pre>
 
+<p>The threshold is chosen for cost, but a model that holds little cannot be run at a large one, so a new
+conversation warns when its threshold is more than a fifth of the model's context, and offers that fifth.
+It is a warning, not a refusal.</p>
+
 <p>The threshold is chosen for cost, not for the model's context limit. Those limits now reach a million
 tokens, far past the point where every call becomes expensive: input is charged per token, so a session
-that has grown to eighty thousand tokens costs four times one at twenty thousand, on every single call
+that has grown to two hundred thousand tokens costs ten times one at twenty thousand, on every single call
 and whether or not it is cached.</p>
+
+<p>Clearing comes first. Most of what a conversation grows by is tool results, and an old one is the
+least useful thing it holds. So past the threshold the agent first clears the results older than the turns
+kept word for word, each replaced in what is sent by a line saying it was cleared and how large it was, and
+writes a <code>trim</code> event saying so. That asks the model for nothing and loses no message. A summary
+is written only when clearing would not leave the conversation under three quarters of its threshold. A
+result small enough that its stub would not be shorter is left alone. The model's own thinking is kept with
+its answer for the operator to read and is never sent back, so there is nothing of it to clear.</p>
 
 <p>The recent turns survive verbatim because they are exactly what compresses worst and matters most —
 three options the agent just offered, a question waiting to be answered, the file it was working on.</p>
@@ -402,7 +414,7 @@ three options the agent just offered, a question waiting to be answered, the fil
 
 <table>
 <tr><th>Setting</th><th>Default</th><th>Controls</th></tr>
-<tr><td><code>compact_at_tokens</code></td><td>80,000</td><td>What a call costs at its most expensive.</td></tr>
+<tr><td><code>compact_at_tokens</code></td><td>200,000</td><td>What a call costs at its most expensive.</td></tr>
 <tr><td><code>keep_verbatim_tokens</code></td><td>10,000</td><td>How much of the conversation is never lossy.</td></tr>
 </table>
 

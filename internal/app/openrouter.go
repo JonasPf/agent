@@ -380,7 +380,10 @@ type ReasoningOpt struct {
 }
 
 type ChatResult struct {
-	Text      string
+	Text string
+	// Reasoning is what the model thought before answering, for the operator to
+	// read. It is never sent back: the projection carries only what was said.
+	Reasoning string
 	ToolCalls []ToolCall
 	Usage     Usage
 	Err       error
@@ -438,7 +441,7 @@ func (o *OpenRouter) chatOnce(ctx context.Context, req ChatRequest, onDelta func
 	// The answer and each call's arguments arrive a few characters at a time.
 	// Joined with +=, every piece copied everything before it, and a write call
 	// carrying a large file in ten-byte pieces copied it thousands of times.
-	var text strings.Builder
+	var text, thought strings.Builder
 	args := map[int]*strings.Builder{}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 1<<16), 1<<24)
@@ -455,8 +458,11 @@ func (o *OpenRouter) chatOnce(ctx context.Context, req ChatRequest, onDelta func
 			Provider string `json:"provider"`
 			Choices  []struct {
 				Delta struct {
-					Content   string `json:"content"`
-					ToolCalls []struct {
+					Content string `json:"content"`
+					// Providers name the stream of thought differently.
+					Reasoning        string `json:"reasoning"`
+					ReasoningContent string `json:"reasoning_content"`
+					ToolCalls        []struct {
 						Index    int    `json:"index"`
 						ID       string `json:"id"`
 						Function struct {
@@ -497,6 +503,13 @@ func (o *OpenRouter) chatOnce(ctx context.Context, req ChatRequest, onDelta func
 			}
 		}
 		for _, ch := range chunk.Choices {
+			// Thought arrives before the answer and does not make a retry
+			// impossible: nothing the operator is shown has begun.
+			if ch.Delta.Reasoning != "" {
+				thought.WriteString(ch.Delta.Reasoning)
+			} else if ch.Delta.ReasoningContent != "" {
+				thought.WriteString(ch.Delta.ReasoningContent)
+			}
 			if ch.Delta.Content != "" {
 				// The answer has begun: from here the attempt cannot be repeated.
 				started = true
@@ -528,6 +541,7 @@ func (o *OpenRouter) chatOnce(ctx context.Context, req ChatRequest, onDelta func
 		return nil, started, err
 	}
 	res.Text = text.String()
+	res.Reasoning = thought.String()
 	sort.Ints(order)
 	for _, i := range order {
 		c := calls[i]

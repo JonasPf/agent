@@ -26,6 +26,16 @@ func growWithToolResults(t *testing.T, a *App, s *Session, rounds int) {
 	}
 }
 
+// growWithTalk makes a session large with what was said, which clearing tool
+// results cannot shrink, so only a summary will.
+func growWithTalk(t *testing.T, a *App, s *Session, rounds int) {
+	t.Helper()
+	for i := 0; i < rounds; i++ {
+		a.append(s.ID, Entry{Type: "message", Role: "user", Text: strings.Repeat("we talked about broadband ", 60)})
+		a.append(s.ID, Entry{Type: "message", Role: "assistant", Text: strings.Repeat("and the boiler ", 60)})
+	}
+}
+
 // The criterion: passing the threshold compacts in place. No new session, and
 // the identifier does not change.
 func TestPassingTheThresholdCompactsInPlace(t *testing.T) {
@@ -43,7 +53,7 @@ func TestPassingTheThresholdCompactsInPlace(t *testing.T) {
 	if err := a.store.PutSession(s); err != nil {
 		t.Fatal(err)
 	}
-	growWithToolResults(t, a, s, 6)
+	growWithTalk(t, a, s, 6)
 
 	before := projectedTokens(a.store.Entries(s.ID))
 	if before < s.CompactAtTokens {

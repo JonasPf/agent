@@ -14,7 +14,7 @@ import (
 // the difference, so the tail is kept well under the threshold — close together
 // would compact constantly for very little gain.
 const (
-	defaultCompactAtTokens    = 80000
+	defaultCompactAtTokens    = 200000
 	defaultKeepVerbatimTokens = 10000
 	// How often, in tokens of growth, the running summary is rewritten. A
 	// constant rather than a setting: nothing ever set it, and a number nobody
@@ -24,6 +24,81 @@ const (
 	// summary each time to save almost nothing.
 	minCompactAtTokens = 2000
 )
+
+// The cheaper step before a summary: old tool results are the bulk of most
+// conversations and the least useful to keep, so they are cleared first, with no
+// model call and with every message of what was said left standing. A summary is
+// written only when that is not enough.
+const (
+	// A result this small is kept: its stub would be about as long.
+	clearMinTokens = 200
+	// A trim must leave the conversation this far under its threshold, as a
+	// share of it, or it would be due again within a turn or two and each
+	// trim restarts the provider's cache for nothing.
+	trimLeavesAtMost = 0.75
+	trimEventKind    = "trim"
+)
+
+// newestTrim is the sequence number through which tool results are cleared: the
+// newest trim event's. Trims are cumulative, each covering what the last did.
+func newestTrim(entries []Entry) int {
+	through := 0
+	for _, e := range entries {
+		if e.Type == "event" && e.EventKind == trimEventKind && e.CoversThrough > through {
+			through = e.CoversThrough
+		}
+	}
+	return through
+}
+
+// clearedResult is what a cleared tool result is sent as. Short ones pass
+// through: replacing them would save nothing.
+func clearedResult(m ChatMessage) ChatMessage {
+	body, ok := m.Content.(string)
+	if !ok || estTokens(body) <= clearMinTokens {
+		return m
+	}
+	m.Content = fmt.Sprintf("[result cleared to make room — it was about %d tokens]", estTokens(body))
+	return m
+}
+
+// planTrim says what clearing old tool results would write, or false when it
+// would not be enough: nothing new to clear, or not enough freed to hold off the
+// next compaction. Everything up to the turn boundary that leaves the newest
+// turns whole is cleared, which is the line a summary would be drawn at.
+func planTrim(all []Entry, keep, compactAt int) (Entry, bool) {
+	entries := liveEntries(all)
+	split := splitPoint(entries, keep)
+	if split <= newestTrim(entries) {
+		return Entry{}, false
+	}
+	// Numbered after everything there is, as it will be when written: a compaction
+	// keeps only what comes after what it covers, so one numbered zero would be
+	// dropped from the very projection that measures it.
+	next := 1
+	if len(all) > 0 {
+		next = all[len(all)-1].Seq + 1
+	}
+	t := Entry{Seq: next, Type: "event", EventKind: trimEventKind, CoversThrough: split,
+		TokensBefore: projectedTokens(entries)}
+	t.TokensAfter = projectedTokens(append(slicesClone(entries), t))
+	if t.TokensAfter >= t.TokensBefore || float64(t.TokensAfter) > trimLeavesAtMost*float64(compactAt) {
+		return Entry{}, false
+	}
+	t.Text = fmt.Sprintf("old tool results cleared · %s → %s tokens · cache reset",
+		formatTokens(t.TokensBefore), formatTokens(t.TokensAfter))
+	return t, true
+}
+
+func slicesClone(e []Entry) []Entry { return append([]Entry(nil), e...) }
+
+func formatTokens(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
 
 // errNothingToCompact is a compaction asked for when there is nothing to fold:
 // everything since the last one fits in the tail kept word for word.
@@ -104,6 +179,9 @@ func splitPoint(entries []Entry, budget int) int {
 		size := 0
 		for _, e := range msgs[starts[i]:end] {
 			size += estTokens(e.Text) + estTokens(string(e.ToolResult))
+			for _, c := range e.ToolCalls {
+				size += estTokens(c.Arguments)
+			}
 		}
 		if total+size > budget {
 			break
@@ -269,7 +347,16 @@ func (a *App) maybeCompact(ctx context.Context, s *Session) {
 	if s = a.store.Session(s.ID); s == nil || s.CompactAtTokens <= 0 {
 		return
 	}
-	if a.contextUsed(s.ID, a.store.Entries(s.ID)) < s.CompactAtTokens {
+	entries := a.store.Entries(s.ID)
+	if a.contextUsed(s.ID, entries) < s.CompactAtTokens {
+		return
+	}
+	// Clearing old tool results costs nothing and loses no message, so it goes
+	// first; a summary is for when that does not bring the conversation under.
+	if t, ok := planTrim(entries, s.KeepVerbatimTokens, s.CompactAtTokens); ok {
+		a.append(s.ID, t)
+		_, _ = a.store.UpdateSession(s.ID, func(x *Session) { x.Cache = nil })
+		a.hub.Broadcast(wsEvent{Kind: "sessions"})
 		return
 	}
 	_ = a.Compact(ctx, s)

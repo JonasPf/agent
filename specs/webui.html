@@ -351,6 +351,9 @@ the page was first opened. A check already under way is shared, not sent again.<
 <li>The banner names itself a compaction, says the agent reads its summary in place of everything before it, and shows the turn count and the tokens before and after.</li>
 <li>The compaction summary is editable, and an edit changes what the next turn sends.</li>
 <li>A compaction says that it reset the cache.</li>
+<li>Nothing is drawn as a coloured rule beside a compaction or the turns it carried over.</li>
+<li>Above the composer, a line says the conversation was just compacted &mdash; the turns folded, the tokens before and after, that the cache reset &mdash; or that its old tool results were cleared, until the next message is written. It offers to jump to the summary.</li>
+<li>The model's thinking is drawn with its answer, folded by default behind a line that says so, and opens on a tap.</li>
 <li>A <strong>?</strong> beside the banner's heading says, on hover and on tap, what a compaction does: when it happens, what is folded and by whom, what is kept word for word, that nothing is deleted, and that the working directory is untouched.</li>
 <li>The status line counts down to the live cache's expiry, and shows it as expired when it is; its details say how much the cache holds.</li>
 <li>The status line is one line; a tap opens its details under it, and they stay open as the line updates until a second tap closes them.</li>
@@ -453,6 +456,7 @@ every tool and skill the conversation runs with, and nothing opens.</p>
 <ul>
 <li>The details screen states the session's model, tools, skills, and persona, and states them as read: nothing on it changes any of them, and it says that a different configuration is reached by forking.</li>
 <li>The details screen offers only what a conversation can still be given or denied once it exists: a new title, when it compacts, its variables, its export, and deletion. It does not repeat an action the conversation's header already carries.</li>
+<li>A new conversation whose threshold is more than a fifth of its model's context says so under the threshold, follows the model and the number as they change, and offers the fifth in one tap. A model whose size is unknown is not warned about.</li>
 <li>The details screen sets the size at which this conversation compacts and how much it keeps word for word, says the second can be at most half the first, and says why when a pair is refused (<a href="adrs.html#adr-060">ADR-060</a>).</li>
 <li>The details screen renames the conversation in place, because nothing in the prompt reads the title. A blank is not a rename.</li>
 <li>Starting, forking, and the details screen are grouped one-line rows. The tools, skills, and persona are each one row saying what is chosen, which opens a sheet to choose them in when they can still be chosen; the screen itself shows no tool or skill as a chip.</li>

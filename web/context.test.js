@@ -734,3 +734,62 @@ test("a page's Open button stays in sight with its run folded", async () => {
   const open = findAll(links, 'btn')[0];
   assert.ok(open && open.href === '#app/S1/3', 'the Open button left with the folded result: ' + (open && open.href));
 });
+
+// ---- just compacted, and thinking ----
+
+const SUMMARY = { seq: 6, type: 'compaction', covers_through: 3, text: 'NEWEST SUMMARY', folded_turns: 4,
+  tokens_before: 41000, tokens_after: 9000, created_at: at };
+
+test('the line above the composer says the conversation was just compacted, until you write', async () => {
+  const { justCompacted } = require('./transcript.js');
+  const base = compacted.slice(0, 7);
+  assert.strictEqual(justCompacted(base).kind, 'compaction');
+  assert.strictEqual(justCompacted(compacted), null, 'still said after a message was sent');
+
+  const ctx = conversation(session(), base);
+  await ctx.viewSession(node('div'));
+  const note = ctx._id('compactnote');
+  assert.ok(!note.hidden, 'nothing above the composer says it was compacted');
+  assert.match(textOf(note), /compacted/i);
+  assert.match(textOf(note), /41,000 → 9,000/);
+});
+
+test('clearing old tool results is said above the composer as well', () => {
+  const { justCompacted } = require('./transcript.js');
+  const trim = { seq: 9, type: 'event', event_kind: 'trim', covers_through: 5, tokens_before: 90, tokens_after: 40, text: 'x', created_at: at };
+  assert.strictEqual(justCompacted([m(1, 'user', 'a'), m(2, 'assistant', 'b'), trim]).kind, 'trim');
+});
+
+// The red rule beside a compaction was a distraction: the line above the
+// composer says it now, and nothing is drawn down the side.
+test('a compaction and the turns it carried are drawn without a coloured rule', () => {
+  const css = fs.readFileSync(path.join(WEB, 'style.css'), 'utf8');
+  for (const sel of ['.compaction', '.verbatim']) {
+    const rule = new RegExp('(^|\\n)' + sel.replace('.', '\\.') + ' \\{[^}]*\\}').exec(css);
+    assert.ok(rule, sel + ' has no rule');
+    assert.doesNotMatch(rule[0], /border-left/, sel + ' still has a rule down its side');
+  }
+});
+
+test('the model\'s thinking is folded by default and kept out of the way', async () => {
+  const think = { seq: 1, type: 'message', role: 'assistant', text: 'The answer.', reasoning: 'Hmm, let me weigh it.', created_at: at };
+  const ctx = conversation(session(), [m(0, 'user', 'q'), think]);
+  await ctx.viewSession(node('div'));
+  const d = find(ctx._id('transcript'), 'thought');
+  assert.ok(d, 'the thinking is not shown at all');
+  assert.strictEqual(d.tagName, 'details');
+  assert.ok(!d.open, 'the thinking is open');
+  assert.match(textOf(d), /let me weigh it/);
+});
+
+test('thinking with no answer and no calls is drawn once', async () => {
+  const think = { seq: 1, type: 'message', role: 'assistant', reasoning: 'Only thoughts.', created_at: at };
+  const ctx = conversation(session(), [m(0, 'user', 'q'), think]);
+  await ctx.viewSession(node('div'));
+  assert.strictEqual(findAll(ctx._id('transcript'), 'thought').length, 1);
+});
+
+test('a trim is named for what it did', () => {
+  const { eventLabel } = require('./transcript.js');
+  assert.match(eventLabel({ event_kind: 'trim' }), /CLEARED/);
+});

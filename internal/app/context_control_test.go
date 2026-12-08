@@ -133,14 +133,14 @@ func sessionOver(t *testing.T, a *App, id string) Session {
 	return out.Session
 }
 
-// The threshold is the session's own, defaults to eighty thousand, and can be
+// The threshold is the session's own, defaults to two hundred thousand, and can be
 // changed at any point in the conversation without touching any other.
 func TestTheCompactionThresholdIsSetPerSession(t *testing.T) {
 	a := newTestApp(t)
 	one, _ := a.NewSession(SessionConfig{Model: "test/model"}, "")
 	two, _ := a.NewSession(SessionConfig{Model: "test/model"}, "")
-	if got := sessionOver(t, a, one.ID); got.CompactAtTokens != 80000 || got.KeepVerbatimTokens != 10000 {
-		t.Fatalf("a new session compacts at %d keeping %d; want 80000 and 10000",
+	if got := sessionOver(t, a, one.ID); got.CompactAtTokens != 200000 || got.KeepVerbatimTokens != 10000 {
+		t.Fatalf("a new session compacts at %d keeping %d; want 200000 and 10000",
 			got.CompactAtTokens, got.KeepVerbatimTokens)
 	}
 
@@ -152,7 +152,7 @@ func TestTheCompactionThresholdIsSetPerSession(t *testing.T) {
 		t.Fatalf("after PATCH: compacts at %d keeping %d; want 120000 and 16000",
 			got.CompactAtTokens, got.KeepVerbatimTokens)
 	}
-	if other := sessionOver(t, a, two.ID); other.CompactAtTokens != 80000 {
+	if other := sessionOver(t, a, two.ID); other.CompactAtTokens != 200000 {
 		t.Fatalf("changing one session's threshold moved another's to %d", other.CompactAtTokens)
 	}
 
@@ -193,7 +193,7 @@ func TestAThresholdThatCannotWorkIsRefused(t *testing.T) {
 			t.Errorf("PATCH %s refused without saying why: %s", body, w.Body)
 		}
 	}
-	if got := sessionOver(t, a, s.ID); got.CompactAtTokens != 80000 || got.KeepVerbatimTokens != 10000 {
+	if got := sessionOver(t, a, s.ID); got.CompactAtTokens != 200000 || got.KeepVerbatimTokens != 10000 {
 		t.Fatalf("a refused PATCH changed the session: %d keeping %d", got.CompactAtTokens, got.KeepVerbatimTokens)
 	}
 }

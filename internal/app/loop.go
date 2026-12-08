@@ -133,7 +133,7 @@ func (a *App) runTurn(ctx context.Context, s *Session, opts turnOpts) error {
 
 		usage := res.Usage
 		assistant := Entry{Type: "message", Role: "assistant", Text: res.Text,
-			ToolCalls: res.ToolCalls, JobID: opts.JobID, Usage: &usage}
+			Reasoning: res.Reasoning, ToolCalls: res.ToolCalls, JobID: opts.JobID, Usage: &usage}
 		if opts.JobID != "" {
 			assistant.Status = "fired"
 		}

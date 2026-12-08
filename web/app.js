@@ -881,6 +881,7 @@ async function viewSession(v) {
 
   const foot = $('foot');
   const status = el('div', 'status'); status.id = 'statusline';
+  const note = el('div', 'compactnote'); note.id = 'compactnote'; note.hidden = true;
   const form = el('form', 'composer');
   const ta = el('textarea'); ta.rows = 1; ta.placeholder = 'Message the agent';
   ta.setAttribute('aria-label', 'Message the agent');
@@ -1015,7 +1016,7 @@ async function viewSession(v) {
     }
   };
   const hint = el('div', 'hint', 'Enter sends · Shift+Enter for a new line');
-  foot.append(status, chips, menu, promptBox, form, hint);
+  foot.append(note, status, chips, menu, promptBox, form, hint);
   renderStatus();
   // The next call is priced from the catalogue, which the agent keeps; it is
   // not waited for, and the line is drawn again once it is here.
@@ -1151,10 +1152,37 @@ function hasKeyboard() {
   catch (e) { return false; }
 }
 
+// renderNote says above the composer that the conversation was just made smaller:
+// a summary replaced its older turns, or its old tool results were cleared. It is
+// there until the operator writes, so coming back to a conversation that changed
+// while they were away is not a surprise.
+function renderNote() {
+  const box = $('compactnote');
+  if (!box) return;
+  box.innerHTML = '';
+  const j = justCompacted(state.entries || []);
+  box.hidden = !j;
+  if (!j) return;
+  const e = j.entry;
+  const figures = `${(e.tokens_before || 0).toLocaleString()} → ${(e.tokens_after || 0).toLocaleString()} tokens`;
+  if (j.kind === 'trim') {
+    box.append(el('b', null, 'Old tool results cleared'),
+      el('span', null, ` · ${figures} · no messages were folded`));
+    return;
+  }
+  box.append(el('b', null, 'Just compacted'),
+    el('span', null, ` · ${e.folded_turns || 0} turns folded · ${figures} · cache reset`));
+  const see = el('button', 'linkish', 'See summary');
+  see.type = 'button';
+  see.onclick = () => { const all = document.querySelectorAll ? document.querySelectorAll('.compaction') : []; const c = all[all.length - 1]; if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); };
+  box.append(see);
+}
+
 function renderStatus() {
   const s = state.session;
   const line = $('statusline');
   if (!line || !s) return;
+  renderNote();
   line.innerHTML = '';
   // One line of what moves while the operator watches, and the rest behind a
   // tap (webui.html, "Conversation view"): four lines of figures under every
@@ -1925,15 +1953,27 @@ function renderEntry(e, opts) {
     who.append(back, forkFromControl(e));
   }
   w.append(who);
+  if (e.reasoning && (e.text || !(e.tool_calls || []).length)) w.append(thoughtNode(e));
   if (e.text) w.append(bubble(e, o.files));
   if (o.calls !== false) w.append(...callNodes(e, o));
   return w;
+}
+
+// thoughtNode is what the model thought before it answered. It is folded: it is
+// the model talking to itself, long, and rarely what the operator opened the
+// conversation to read. It is not what the agent is sent back either.
+function thoughtNode(e) {
+  const d = el('details', 'thought');
+  d.append(el('summary', null, 'Thinking'), el('div', 'thought-body', e.reasoning));
+  return d;
 }
 
 // callNodes are a message's tool calls, each previewing what it asked for,
 // and what the call to the model that made them hit in the provider's cache.
 function callNodes(e, o) {
   const out = [];
+  // Said with the answer when there is one; otherwise it leads the run.
+  if (e.reasoning && !e.text && (e.tool_calls || []).length) out.push(thoughtNode(e));
   for (const c of (e.tool_calls || [])) {
     // A call previews what it asked for exactly as its result previews what came
     // back: half an exchange is not readable on its own.
@@ -2497,7 +2537,9 @@ async function configEditor(v, current, gen = drawing, opts = {}) {
     choice.append(el('span', 'l', 'Model'),
       modelValue((state.models || []).find(x => x.id === cfg.model) || { id: cfg.model || '' }), chevron());
   };
-  choice.onclick = () => chooseModel(cfg.model, id => { cfg.model = id; drawChoice(); });
+  // What else on this screen depends on the model, told when it changes.
+  let onModel = () => {};
+  choice.onclick = () => chooseModel(cfg.model, id => { cfg.model = id; drawChoice(); onModel(); });
   await loadModels();
   if (stale(gen)) return null;
   drawChoice();
@@ -2590,9 +2632,30 @@ async function configEditor(v, current, gen = drawing, opts = {}) {
   }));
 
   const at = opts.fork ? current : (opts.defaults || {});
-  const [compactAt, keep] = contextFields(formGroup(v, 'Compaction', CONTEXT_NOTE),
-    at.compact_at_tokens, at.keep_verbatim_tokens);
+  const compactRows = formGroup(v, 'Compaction', CONTEXT_NOTE);
+  const [compactAt, keep] = contextFields(compactRows, at.compact_at_tokens, at.keep_verbatim_tokens);
   const n = i => String(i.value || '').trim() === '' ? undefined : Number(i.value);
+
+  // A new conversation says so when it would compact too late for its model.
+  // Not a block: the number is the operator's, and a model whose size the
+  // gateway does not report has nothing to be warned about.
+  if (!opts.fork) {
+    const warn = el('div', 'ctx-warn'); warn.hidden = true;
+    compactRows.append(warn);
+    const check = () => {
+      const w = contextWarning((state.models || []).find(x => x.id === cfg.model), n(compactAt));
+      warn.innerHTML = '';
+      warn.hidden = !w;
+      if (!w) return;
+      const use = el('button', 'act', 'Use ' + w.suggest.toLocaleString());
+      use.type = 'button';
+      use.onclick = () => { compactAt.value = String(w.suggest); check(); };
+      warn.append(el('span', null, w.text), use);
+    };
+    compactAt.oninput = check;
+    onModel = check;
+    check();
+  }
 
   return () => Object.assign({}, cfg, {
     title: String(title.value || '').trim(),

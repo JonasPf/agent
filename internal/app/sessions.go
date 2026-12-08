@@ -273,7 +273,7 @@ func (a *App) carrySnapshots(originID, forkID string, renumber map[int]int) {
 func renumberCovers(copied []Entry, base int) {
 	for i := range copied {
 		switch {
-		case copied[i].Type == "compaction":
+		case copied[i].Type == "compaction" || (copied[i].Type == "event" && copied[i].EventKind == trimEventKind):
 			covers := 0
 			for j, e := range copied {
 				if e.Seq <= copied[i].CoversThrough {
