@@ -40,7 +40,7 @@ func TestAConversationCompactsAfterATurnThatFailed(t *testing.T) {
 	if err := a.store.PutSession(s); err != nil {
 		t.Fatal(err)
 	}
-	growWithToolResults(t, a, s, 6)
+	growWithTalk(t, a, s, 6)
 
 	w := callAPI(t, a, "POST", "/sessions/"+s.ID+"/messages", map[string]any{"text": "And the prices?"})
 	if w.Code != 202 {

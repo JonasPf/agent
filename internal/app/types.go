@@ -7,10 +7,13 @@ import (
 
 // Entry is one line of a transcript. Entries are append-only and never rewritten.
 type Entry struct {
-	Seq        int             `json:"seq"`
-	Type       string          `json:"type"` // message | event
-	Role       string          `json:"role,omitempty"`
-	Text       string          `json:"text,omitempty"`
+	Seq  int    `json:"seq"`
+	Type string `json:"type"` // message | event
+	Role string `json:"role,omitempty"`
+	Text string `json:"text,omitempty"`
+	// Reasoning is the model's own thinking before it answered, kept to be read
+	// and never sent back to it. The page shows it folded.
+	Reasoning  string          `json:"reasoning,omitempty"`
 	ToolCalls  []ToolCall      `json:"tool_calls,omitempty"`
 	ToolCallID string          `json:"tool_call_id,omitempty"`
 	ToolName   string          `json:"tool_name,omitempty"`

@@ -1385,7 +1385,6 @@ pre.src .fence { color: var(--muted); }
    is the thing the reader actually needs to know. */
 .compaction {
   border: 1px solid var(--line);
-  border-left: 3px solid var(--accent, #888);
   border-radius: var(--r-xs);
   padding: .75rem .9rem;
   margin: 1.25rem 0;
@@ -1402,11 +1401,41 @@ pre.src .fence { color: var(--muted); }
 
 /* The turns a compaction kept word for word sit under the summary, grouped and
    labelled, so they read as carried over rather than as the old turns it replaced. */
-.verbatim { border-left: 2px solid var(--accent); padding-left: 12px; margin: 0 0 1.25rem; }
+.verbatim { margin: 0 0 1.25rem; }
 .verbatim-label {
   font-size: var(--t-xs); font-weight: 600; color: var(--accent);
   margin: 0 0 6px;
 }
+
+/* The line above the composer that says the conversation was just made smaller.
+   Plain on purpose: it is information, not a warning. */
+.compactnote {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-1);
+  font-size: var(--t-sm); color: var(--fg-2);
+  padding: var(--sp-1) 0;
+}
+.compactnote b { color: var(--fg); font-weight: 600; }
+.compactnote .linkish { margin-left: var(--sp-2); color: var(--accent); text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.compactnote[hidden] { display: none; }
+
+/* Said under the compaction rows of a new conversation when its threshold is
+   too far into the model's room. Slides open rather than jumping in. */
+.ctx-warn {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); font-size: var(--t-sm); color: var(--warn);
+  animation: slide-in var(--dur) var(--ease);
+}
+.ctx-warn[hidden] { display: none; }
+.compactnote:not([hidden]) { animation: slide-in var(--dur) var(--ease); }
+.thought[open] > .thought-body { animation: slide-in var(--dur) var(--ease); }
+@keyframes slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* The model's own thinking, folded. */
+.thought { margin: 0 0 var(--sp-2); font-size: var(--t-sm); color: var(--fg-2); }
+.thought > summary { cursor: pointer; list-style: none; }
+.thought > summary::before { content: '›'; display: inline-block; width: 1em; transition: transform var(--dur-fast) var(--ease); }
+.thought[open] > summary::before { transform: rotate(90deg); }
+.thought-body { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--sp-1) 0 0 1em; max-height: 24em; overflow: auto; }
 
 /* In the history, a folded entry is dimmed behind a gutter rule, so it can never
    be read as something the agent can still see. */

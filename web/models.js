@@ -67,6 +67,25 @@ function openRouterURL(id) {
   return 'https://openrouter.ai/' + String(id || '').split(':')[0];
 }
 
+// A conversation should be compacted while the model still has most of its room
+// left: about a fifth of what it holds is a sound place to fold.
+const COMPACT_SHARE = 0.2;
+
+// contextWarning says when a conversation would compact too late for a model:
+// at more than a fifth of the context it holds. It returns what to tell the
+// operator and the threshold to suggest, or null when the number is fine or the
+// model's size is not known.
+function contextWarning(m, compactAt) {
+  if (!m || !(m.context_length > 0) || !(compactAt > 0)) return null;
+  const limit = Math.max(2000, Math.floor(m.context_length * COMPACT_SHARE / 1000) * 1000);
+  if (compactAt <= limit) return null;
+  const share = Math.round(100 * compactAt / m.context_length);
+  const text = compactAt >= m.context_length
+    ? `${modelName(m)} holds ${m.context_length.toLocaleString()} tokens, so a conversation would fill it before folding at ${compactAt.toLocaleString()}.`
+    : `${modelName(m)} holds ${m.context_length.toLocaleString()} tokens, and folding at ${compactAt.toLocaleString()} is ${share}% of that. About ${Math.round(COMPACT_SHARE * 100)}% keeps answers sharp and room to spare.`;
+  return { text, suggest: limit };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { perMillion, contextLabel, modelName, modelFacts, sortModels, openRouterURL };
+  module.exports = { perMillion, contextLabel, modelName, modelFacts, sortModels, openRouterURL, contextWarning, COMPACT_SHARE };
 }

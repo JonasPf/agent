@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-08
+
+- **The model's thinking is kept, and folded.** What a model thought before it
+  answered now shows above its answer under "Thinking", closed until you tap it.
+  It is never sent back to the model.
+
+- **Compacting is announced above the message box, not by a coloured line.** The
+  red rule beside a compaction is gone. A line over the composer says the
+  conversation was just compacted, or that its old tool results were cleared,
+  until you write again.
+
+- **Long conversations clear old tool results before they are summarised.** Past
+  the limit, the agent first drops the bulky results of earlier steps, which costs
+  nothing and keeps every message, and writes a summary only when that is not
+  enough.
+
+- **Conversations now compact at 200,000 tokens.** Starting one warns you when
+  that is more than a fifth of what the model can hold, and offers the fifth in
+  one tap. Conversations already running keep their own limit.
+
 ## 2026-12-03
 
 - **Pictures and PDFs are no longer read as gibberish.** `read` and

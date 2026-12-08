@@ -111,7 +111,9 @@ func liveEntries(entries []Entry) []Entry {
 //  6. The trailing run of job ticks sharing job_id and status collapses into one
 //     line carrying the repetition count and the elapsed span.
 //  7. A wake is marked as one.
-//  8. Everything else passes through unchanged.
+//  8. A tool result at or before the newest trim's CoversThrough is sent as a
+//     one-line stub, unless it was already that small.
+//  9. Everything else passes through unchanged.
 //
 // Project is pure: same input, same output.
 func Project(entries []Entry) []ChatMessage {
@@ -136,6 +138,7 @@ func Project(entries []Entry) []ChatMessage {
 		}
 		entries = kept
 	}
+	clearedThrough := newestTrim(entries)
 	// Find the trailing run of job ticks.
 	end := len(entries)
 	start := end
@@ -181,6 +184,9 @@ func Project(entries []Entry) []ChatMessage {
 			continue
 		}
 		if m, ok := toMessage(e); ok {
+			if e.Role == "tool" && e.Seq <= clearedThrough {
+				m = clearedResult(m)
+			}
 			out = append(out, m)
 		}
 	}

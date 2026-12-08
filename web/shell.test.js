@@ -4031,3 +4031,39 @@ test('an old panel link says such asks are no longer shown, and leads back to it
   (function walk(n) { if (n.href) links.push(n.href); for (const c of n.children || []) walk(c); })(v);
   assert.ok(links.includes('#session/S1'), 'no link back to the conversation: ' + JSON.stringify(links));
 });
+
+// ---------- a threshold too far into the model's room ----------
+
+// A conversation should fold while the model has most of its room left: about a
+// fifth of it. A new conversation says so when its threshold is past that.
+test('a new conversation warns when it would compact too late for its model', async () => {
+  const ctx = newScreen({ '/models': [SMALL, FABLE], '/preferences': { model: SMALL.id, compact_at_tokens: 200000, keep_verbatim_tokens: 10000 } });
+  const v = node('div');
+  await ctx.viewNew(v);
+  const warn = find(v, 'ctx-warn');
+  assert.ok(warn && !warn.hidden, 'a model of 32,000 tokens is offered a threshold of 200,000 without a word');
+  assert.match(textOf(warn), /32,000/);
+  assert.match(textOf(warn), /200,000/);
+  // The way out is one tap, to the fifth.
+  findAll(warn, 'act')[0].onclick();
+  assert.strictEqual(find(v, 'compact-at').value, '6000');
+  assert.ok(warn.hidden, 'the warning stays after the number is brought inside the model');
+});
+
+test('the warning follows the model that is chosen and the number that is typed', async () => {
+  const ctx = newScreen({ '/models': [SMALL, FABLE], '/preferences': { model: FABLE.id, compact_at_tokens: 200000, keep_verbatim_tokens: 10000 } });
+  const v = node('div');
+  await ctx.viewNew(v);
+  const warn = find(v, 'ctx-warn');
+  assert.ok(warn.hidden, 'a model of a million tokens is warned about 200,000');
+  find(v, 'compact-at').value = '300000';
+  find(v, 'compact-at').oninput();
+  assert.ok(!warn.hidden, 'typing a number past a fifth of the model says nothing');
+});
+
+test('a model whose size is not known is not warned about', () => {
+  const { contextWarning } = require('./models.js');
+  assert.strictEqual(contextWarning({ id: 'x/y' }, 200000), null);
+  assert.strictEqual(contextWarning({ id: 'x/y', context_length: 1000000 }, 200000), null);
+  assert.ok(contextWarning({ id: 'x/y', context_length: 128000 }, 200000), 'a threshold past the whole model is not warned about');
+});

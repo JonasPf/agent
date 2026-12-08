@@ -2463,7 +2463,7 @@ chose no skills starts from today's defaults, and its screen shows them.</p>
 </div>
 
 <div class="adr" id="adr-077">
-<div class="meta">ADR-077 · accepted · amends ADR-042</div>
+<div class="meta">ADR-077 · accepted · amends ADR-042 · default raised by <a href="#adr-101">ADR-101</a></div>
 <h3>A conversation compacts at eighty thousand tokens</h3>
 <h4>Context</h4>
 <p>The default was forty thousand, chosen for what a call costs (<a href="#adr-042">ADR-042</a>). The operator
@@ -3136,6 +3136,27 @@ a server cannot connect to it on a development port until that port is named. A 
 UDP fails; DNS over UDP is not restricted. The web's ports still reach every address, a service on a
 shared network that listens on 80 or 443 included; a boundary that knows addresses is left to a later
 decision.</p>
+</div>
+
+<div class="adr" id="adr-101">
+<div class="meta">ADR-101 · accepted · amends <a href="#adr-077">ADR-077</a></div>
+<h3>Clear old tool results before summarising, and compact at two hundred thousand</h3>
+<h4>Context</h4>
+<p>Most of what a conversation grows by is tool results, the part least worth keeping, yet a compaction
+paid a model call to summarise them along with everything said. The model's thinking was thrown away as the
+answer arrived, so the operator could not read it. And a red rule beside every compaction was read as an
+alarm for something ordinary.</p>
+<h4>Decision</h4>
+<p>Past <code>compact_at_tokens</code>, results older than the turns kept word for word are first replaced in
+what is sent by a stub, recorded as a <code>trim</code> event; a summary is written only if that leaves the
+conversation above three quarters of the threshold. The default threshold is 200,000, and a new conversation
+warns when it is more than a fifth of its model's context. The model's thinking is stored on its answer, shown
+folded, and never sent back. A compaction is announced above the composer rather than by a rule.</p>
+<h4>Consequences</h4>
+<p>Most compactions cost no model call and lose no message. A cleared result is gone from what the model reads
+but stays in the transcript and in search. Clearing resets the provider's cache like a summary does. A model
+under a million tokens warns at the default; the operator may keep it. Conversations already running keep the
+threshold they started with.</p>
 </div>
 
 <footer><a href="api.html">← API</a> · <a href="index.html">Overview</a></footer>
